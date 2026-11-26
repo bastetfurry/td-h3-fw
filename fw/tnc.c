@@ -625,8 +625,9 @@ static void send(void)                      // the queued frames on the air, if 
     if (t_g1) tx_l1 = t_g1;
     if (t_g2) tx_l2 = t_g2;
 #endif
-    bk_write(0x48, 0xB2A8);                 // the receive tweaks off first: transmitting with them (REG_2B
-    bk_write(0x2B, TXF);                    // 0x0100, REG_48 B3FF) put a silent carrier on the air; TX_2B
+    bk_write(0x48, 0xB2A8);                 // the receive tweaks back to stock first, so TX starts from the state
+    bk_write(0x2B, TXF);                    // DTMF uses (a precaution: the silent carrier was REG_50 / REG_30, below;
+                                            // REG_48 is receive gain, the RT-890 keeps B3FF while sending); TX_2B
     tx = 1; lights(0);                      // the backlight on while sending, LIGHT's time after (main.c)
     if (radio_tx(1)) {                      // TX BANDS, FM, the factory calibration: or nothing goes out
         LED_RXU = LED_RXV = 0;
