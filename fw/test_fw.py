@@ -4194,7 +4194,7 @@ def test_tnc_kiss(cpu):                    # TNC build: P4.6's 1-bit audio decod
     cpu.uart_baud = 38400                  # the TNC's KISS speed (the computer's end must match)
     menu(cpu, 'TNC', ['UP'])               # TNC (MENU on it, as FM's tests): the bias walk ends at once (P4.6 reads high), sampling starts
     assert cpu.bk.regs.get(0x48) == 0xB3FF and cpu.bk.regs.get(0x2B) == 0x0100, 'TNC: RX AF gain and no de-emphasis'
-    assert cpu.bk.regs.get(0x43) == 0x4848, 'TNC: receives narrow'
+    assert cpu.bk.regs.get(0x43) == 0x362C, 'TNC: receives as the slot (wide), with the +6 dB (REG_43 bit 2)'
     assert not cpu.sfr[0xA4] & 0x40, 'TNC: P4.6 an input'
     assert cpu.sfr[0xC8] == 0x11 and cpu.sfr[0xB8] & 0x20 and cpu.sfr[0xA8] & 0x20 and cpu.sfr[0xCF] & 0x80, \
         'TNC: Timer2 reads P4.6, at high priority'
@@ -4521,7 +4521,7 @@ def test_tnc_build_menu(cpu):              # TNC build: its own item 31 and key 
 def tnc_tx_check(cpu, narrow):              # a frame from the host on the air, bit for bit, at the slot's bandwidth
     tnc_open(cpu, '144800')
     frame, kiss = kiss_frame(b'>TD-H3 TNC TX test \xc0\xdb escaped')   # FEND and FESC inside: KISS escapes
-    l1, l2, bw = (112, 127, 0x4848) if narrow else (80, 96, 0x3628)
+    l1, l2, bw = (45, 84, 0x4848) if narrow else (40, 74, 0x3628)
     start = len(cpu.bk.writes)
     cpu.uart_in.extend(kiss)
     ok = cpu.run(400_000_000, until=lambda: any(w == (0x70, 0) for w in cpu.bk.writes[start:]))
@@ -4544,7 +4544,7 @@ def tnc_tx_check(cpu, narrow):              # a frame from the host on the air, 
     assert got == [frame], 'on the air %s, sent %s (%d bits)' % ([f.hex() for f in got], frame.hex(), nbits)
     cpu.run(6_000_000)                     # the tail, the receiver back as the TNC has it
     assert cpu.bk.regs.get(0x48) == 0xB3FF and cpu.bk.regs.get(0x2B) == 0x0100, 'TNC receive settings back'
-    assert cpu.bk.regs.get(0x43) == 0x4848, 'TNC: narrow again after sending'
+    assert cpu.bk.regs.get(0x43) == (0x484C if narrow else 0x362C), 'TNC: the slot\'s receive bandwidth (+6 dB) again after sending'
     keys(cpu, ['EXIT'])
 
 
@@ -4702,7 +4702,7 @@ def test_tnc_kiss_commands(cpu):           # TNC: ACKMODE's ack after the frame 
     start = len(cpu.bk.writes)
     cpu.uart_in.extend(b'\xc0\x06\x01\x20\xc0' + k)
     assert cpu.run(400_000_000, until=lambda: (0x70, 0) in cpu.bk.writes[start:]), 'never sent'
-    assert (0x70, 0x8000 | 0x60 << 8) in cpu.bk.writes[start:], 'tone 1 not at 0x60 after a SETHARDWARE'
+    assert (0x70, 0x8000 | 40 << 8) in cpu.bk.writes[start:], 'tone 1 not at wide\'s 1200 Hz gain (40) after a SETHARDWARE'
     bits = tnc_air_bits(cpu, start)
     assert tnc_air_frames(cpu, start)[0] == [f], 'the frame after a SETHARDWARE'
     flags = len(re.search(r'(?:01111110)*$', bits[:-1] if bits.endswith('1') else bits).group(0)) // 8
@@ -4805,7 +4805,7 @@ def test_tnc_tune_keys(cpu):               # TNC: digits and UP/DOWN tune as on 
     cpu.run(2_000_000)
     assert 14550000 in tuned(cpu, start), 'not tuned to 145.500: %s' % tuned(cpu, start)[-3:]
     regs = cpu.bk.regs
-    assert regs.get(0x48) == 0xB3FF and regs.get(0x2B) == 0x0100 and regs.get(0x43) == 0x4848, \
+    assert regs.get(0x48) == 0xB3FF and regs.get(0x2B) == 0x0100 and regs.get(0x43) == 0x362C, \
         'the TNC\'s receiver not back: 48 %04X 2B %04X 43 %04X' % (regs.get(0x48), regs.get(0x2B), regs.get(0x43))
     start = len(cpu.bk.writes)
     press(cpu, 'UP')

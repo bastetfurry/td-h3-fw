@@ -39,17 +39,25 @@
 
 #define BIT_RELOAD (65536u - 3333u)         // 1200 Hz: 3333 1/3 counts, a count more every third bit
 #define STOPPED 2                           // counts Timer1 misses while its reload is added (stopped)
-// Tone 1's gain (REG_70 14:8) for 1200 and 2200 Hz, per the slot's bandwidth; 2200 Hz a little stronger
-// (twist: a KISS TNC on the other end decoded twist -2 2 of 15, 0 13/15, +2 to +4 all). Measured on an
-// RT-890 TNC that records its audio input (2026-11-25): on wide, a 2200 Hz gain over 96 overloads the
-// tone path: the tone collapses (-8 dB against 1200 Hz) and the carrier steps at every tone swap, a
-// square wave at the swap rate that receivers with a high-pass shrug off and the RT-890 (none) can't
-// decode (0 of 3 at 96/104 up to 96/127, 3 of 3 at 96/96, 80/96, 72/96, 64/85). On narrow 127 is clean.
-// The levels below put both tones at about a UV-K5's on that receiver.
-#define TX_L1_WIDE   80                     // wide: 1200 Hz
-#define TX_L2_WIDE   96                     //       2200 Hz, the most before the overload (+1.6 dB)
-#define TX_L1_NARROW 112                    // narrow: 1200 Hz
-#define TX_L2_NARROW 127                    //         2200 Hz (+1.1 dB)
+// Tone 1's gain (REG_70 14:8) for 1200 and 2200 Hz, per the slot's bandwidth, set against the RT-890's TNC
+// through the same receiver (a UV-K5 v1 with flat audio on an AIOC, 2026-11-26): both radios' 2200 Hz at the
+// same level per bandwidth, 1200 Hz about 5 dB lower. That is the balance packet has through a radio's 6 dB/octave
+// pre-emphasis (receivers with de-emphasis then see the tones equal); the tone generator comes after the
+// pre-emphasis, so the gains put it in (the generator itself gives 2200 Hz 0.9 dB under 1200 Hz). The gain is
+// close to linear here (no level control in the tone path, REG_2B bit 0 either way, unlike the RT-890's
+// BK4819). The old wide 80/96 was about 3.5 dB hotter than the RT-890; on wide a gain over ~96 overloads the
+// tone path. Deviation is not measured yet: the RT-890's limiter suggests ~3.2 kHz wide, ~2.1 kHz narrow.
+#define TX_L1_WIDE   40                     // wide: 1200 Hz
+#define TX_L2_WIDE   74                     //       2200 Hz
+#define TX_L1_NARROW 45                     // narrow: 1200 Hz
+#define TX_L2_NARROW 84                     //         2200 Hz
+#define TX_2B 0x0000                        // REG_2B while sending (see above)
+// REG_43 bit 2 on receive: +6 dB after the FM detector, for the swing P4.6 needs. On wide it makes up the
+// detector's half audio (0 of 4 beacons without it, receiving wide; 13 of 20 against 20 of 20 from a UV-K5).
+// On narrow it widens the sender twist P4.6 decodes (behind its ~1.25 kHz RC, each tone must still swing the
+// pin past its hysteresis): an RT-890 sending 2200 Hz at 0 / +2.8 / +4.9 / +7 dB over 1200 Hz decoded
+// 0 / 8 / 8 / 0 of 8 without it, 8 / 8 / 8 / 8 with it; a flat UV-K5 2 of 20 against 8 of 8 (-6 dB: 0 either way).
+#define RX_GAIN 0x0004
 #define FEND 0xC0
 #define FESC 0xDB
 
@@ -171,7 +179,11 @@ static __xdata uint8_t k_out;               // 0 idle, 1 the command byte next, 
 static __xdata uint16_t k_i, k_n;           // 4 the closing FEND sent: done at its TI; the next byte; how many
 static __xdata uint8_t * __xdata k_src;     // a frame (afsk_frame), an ack's id (acks) or a query's answer
 static __xdata uint8_t k_kind;              // its KISS command: 0x00 a frame, 0x0C an ack, 0x06 an answer
+#ifdef TNC_TEST
+static __xdata char hw_q[3];                // SetHardware's text from the host: its first 3 bytes
+#else
 static __xdata char hw_q[2];                // SetHardware's text from the host: its first 2 bytes
+#endif
 static __xdata uint8_t hw_i, hw_n;          // how many came; the answer's length (0: none waiting)
 static __xdata char hw_r[24];               // the answer: "TNC:TD-H3 0.68.0" or "TXBUF:01234"
 static __xdata uint8_t k_esc;               // the escaped byte's second half
@@ -284,9 +296,47 @@ static __xdata uint16_t k_len;              // parameter's byte, 5 skipping to t
 // "TXBUF:" the bytes still waiting to go out, "TXBUF:00660", so a host can pace its frames. Anything else
 // is ignored; "TN" and "TX" tell the two apart. Only the UART interrupts run these (one priority):
 // their statics are theirs alone.
+#ifdef TNC_TEST
+// make tnc-test only, for measuring on the air: "G" g1 g2 the 1200 / 2200 Hz tone gains (raw bytes, 0: the
+// bandwidth's own), "F" b REG_2B while sending, "R" b REG_43 bits added on wide receive (taken at the next
+// rx_on, after a key-up), "W" r b a register bit set (b: bit | 0x80) or cleared (bit) at each key-up once the
+// tone path is set up, read-modify-write, up to 4 ("W" 0 0 clears them); "N" b REG_43 bits added on narrow
+// receive, "E" hi lo REG_2B on receive (both at the next rx_on). Each answers "SET".
+static __xdata uint8_t t_g1, t_g2, t_txf = TX_2B, t_rxg = RX_GAIN, t_rxn = RX_GAIN;
+static __xdata uint16_t t_rx2b = 0x0100;
+static __xdata uint8_t t_wr[4], t_wb[4];
+#define TXF t_txf
+#define RXG t_rxg
+#define RXN t_rxn
+#define RX2B t_rx2b
+#else
+#define TXF TX_2B
+#define RXG RX_GAIN
+#define RXN RX_GAIN
+#define RX2B 0x0100
+#endif
+
 static void hw_answer(void)
 {
     __xdata char *p;
+#ifdef TNC_TEST
+    if (!hw_n && (hw_q[0] == 'G' || hw_q[0] == 'F' || hw_q[0] == 'R' || hw_q[0] == 'W' || hw_q[0] == 'N' || hw_q[0] == 'E')) {
+        if (hw_q[0] == 'G') { t_g1 = hw_q[1]; t_g2 = hw_q[2]; }
+        else if (hw_q[0] == 'N') t_rxn = hw_q[1];
+        else if (hw_q[0] == 'E') t_rx2b = (uint16_t)(uint8_t)hw_q[1] << 8 | (uint8_t)hw_q[2];
+        else if (hw_q[0] == 'W') {
+            uint8_t i;
+            if (!hw_q[1]) { for (i = 0; i < 4; i++) t_wr[i] = 0; }
+            else for (i = 0; i < 4; i++)
+                if (!t_wr[i] || (t_wr[i] == hw_q[1] && (t_wb[i] & 15) == (hw_q[2] & 15))) { t_wr[i] = hw_q[1]; t_wb[i] = hw_q[2]; break; }
+        }
+        else if (hw_q[0] == 'F') t_txf = hw_q[1];
+        else t_rxg = hw_q[1];
+        hw_n = cat(hw_r, "SET") - hw_r;
+        if (!k_out) hw_start();
+        return;
+    }
+#endif
     if (hw_n || hw_q[0] != 'T') return;     // the last answer still waits; or not a query
     if (hw_q[1] == 'X') p = u2s(cat(hw_r, "TXBUF:"), q_bytes, 5) + 5;   // hosts read a number
     else if (hw_q[1] == 'N') p = cat(cat(hw_r, "TNC:TD-H3 "), VERSION);
@@ -373,7 +423,7 @@ void tnc_rx(uint8_t c)
         k_state = 5;
         break;
     case 6:
-        if (c != FEND) { if (hw_i < 2) hw_q[hw_i++] = c; break; }
+        if (c != FEND) { if (hw_i < sizeof hw_q) hw_q[hw_i++] = c; break; }
         hw_answer();
         k_state = 1;
         break;
@@ -496,21 +546,20 @@ static void status(uint8_t busy)            // the send side: frames queued, the
     tx_line();
 }
 
-// Receive narrow whatever the slot says (REG_43, bk_mode's two values): on wide the FM detector's audio
-// for the same deviation is about half, too little for P4.6 (0 of 4 heard on the radio). Send as the slot
-// says, wide or narrow, each with its tone gains (TX_L1_WIDE...): radio_tx doesn't write REG_43, so send()
-// sets it just before. (It used to send wide always, for a narrow TX low-pass thought to cut 2200 Hz; on
-// the RT-890's recordings narrow's 2200 Hz is there, and wide's deviation is too much for a narrow
-// receiver.) NARROW kHz 6.25 changes only the receive filter (bits 14:12): narrow sends as 12.5.
+// Receive and send as the slot says (REG_43, bk_mode's values), receiving with the detector's +6 dB (RX_GAIN).
+// radio_tx doesn't write REG_43, so send() sets it just before, with each bandwidth's tone gains (TX_L1_WIDE...).
+// NARROW kHz 6.25 changes only the receive filter (bits 14:12): narrow sends as 12.5.
 #define BW_NARROW 0x4848                    // bk_mode: narrow, 12.5 kHz
+#define BW_NAR6   0x1248                    //           narrow with NARROW kHz 6.25
 #define BW_WIDE   0x3628
 
 static void rx_on(void)                     // the receiver as the TNC wants it (radio_tune undoes it)
 {
     bk_af(1);
     bk_write(0x48, 0xB3FF);
-    bk_write(0x2B, 0x0100);
-    bk_write(0x43, BW_NARROW);
+    bk_write(0x2B, RX2B);
+    // The slot's bandwidth, as bk_mode sets it, with the detector's +6 dB (RX_GAIN)
+    bk_write(0x43, !ch.narrow ? BW_WIDE | RXG : (bk_opt & BKO_NAR6 ? BW_NAR6 : BW_NARROW) | RXN);
 }
 
 static void sampling(void)                  // Timer2's reads on, Timer1 stopped: its flag is t2_isr's
@@ -570,8 +619,12 @@ static void send(void)                      // the queued frames on the air, if 
     bk_write(0x43, ch.narrow ? BW_NARROW : BW_WIDE);   // the slot's bandwidth (rx_on: why)
     tx_l1 = ch.narrow ? TX_L1_NARROW : TX_L1_WIDE;
     tx_l2 = ch.narrow ? TX_L2_NARROW : TX_L2_WIDE;
+#ifdef TNC_TEST
+    if (t_g1) tx_l1 = t_g1;
+    if (t_g2) tx_l2 = t_g2;
+#endif
     bk_write(0x48, 0xB2A8);                 // the receive tweaks off first: transmitting with them (REG_2B
-    bk_write(0x2B, 0);                      // 0x0100, REG_48 B3FF) put a silent carrier on the air; DTMF's state
+    bk_write(0x2B, TXF);                    // 0x0100, REG_48 B3FF) put a silent carrier on the air; TX_2B
     tx = 1; lights(0);                      // the backlight on while sending, LIGHT's time after (main.c)
     if (radio_tx(1)) {                      // TX BANDS, FM, the factory calibration: or nothing goes out
         LED_RXU = LED_RXV = 0;
@@ -588,6 +641,12 @@ static void send(void)                      // the queued frames on the air, if 
         bk_write(0x30, 0xC3FA);
         bk_write(0x19, 0x9041);
         bk_write(0x51, 0);
+#ifdef TNC_TEST
+        for (s = 0; s < 4; s++) if (t_wr[s]) {
+            t = bk_read(t_wr[s]);
+            bk_write(t_wr[s], t_wb[s] & 0x80 ? t | 1u << (t_wb[s] & 15) : t & ~(1u << (t_wb[s] & 15)));
+        }
+#endif
         bk_write(0x71, TONE_HZ(1200));
         bk_write(0x70, 0x8000 | (uint16_t)tx_l1 << 8);   // tone 1 on
         delay_ms(50);

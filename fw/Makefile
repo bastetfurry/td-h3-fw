@@ -49,6 +49,10 @@ tnc:
 	$(MAKE) DEFS="$(TNC_DEFS)" OUT=td-h3-tnc build/td-h3-tnc.bin
 tnc-rx:
 	$(MAKE) DEFS="$(TNC_DEFS) -DNO_TX" OUT=td-h3-tnc-rx build/td-h3-tnc-rx.bin
+# make tnc-test -> build/td-h3-tnc-test.bin: the TNC with SetHardware hooks for measuring on the air (tnc.c
+# TNC_TEST: tone gains, REG_2B while sending, the wide receive gain)
+tnc-test:
+	$(MAKE) DEFS="$(TNC_DEFS) -DTNC_TEST" OUT=td-h3-tnc-test build/td-h3-tnc-test.bin
 # make xprobe -> build/td-h3-xprobe-rx.bin: receive-only; the splash shows how far XRAM goes (main.c xram_probe)
 xprobe:
 	$(MAKE) DEFS="-DNO_TX -DXRAM_PROBE" OUT=td-h3-xprobe-rx build/td-h3-xprobe-rx.bin
@@ -133,4 +137,4 @@ bump:
 clean:
 	rm -rf build
 
-.PHONY: all rxonly tnc tnc-rx xprobe cref asm test budget screenshots demo wiki bump clean
+.PHONY: all rxonly tnc tnc-rx tnc-test xprobe cref asm test budget screenshots demo wiki bump clean

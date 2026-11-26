@@ -72,9 +72,11 @@ Flash the normal firmware again the same way, or with `tdh3 update`, to get the 
 
 1. Tune the selected slot to the packet frequency: **144.800 MHz** for APRS in Europe, **144.390**
    in North America.
-2. **BANDWIDTH** (item 5): as the other stations on the frequency, the TNC sends the way the slot
-   says. APRS in Europe is mostly **WIDE**; a packet net on narrow channels wants **NARROW**, where a
-   wide signal is too much for the other stations' receivers. Receiving is narrow either way.
+2. **BANDWIDTH** (item 5): as the other stations on the frequency; the TNC sends and receives the
+   way the slot says. APRS in Europe is mostly **WIDE** (144.800 asks for narrow deviation in the
+   UK); a packet net on narrow channels wants **NARROW**, where a wide signal is too much for the
+   other stations' receivers. On a memory channel, item 5 sets the VFO's bandwidth, not the
+   channel's: store the channel again with the bandwidth you want.
 3. **POWER** (item 9) as low as gets you heard: a packet is short, but the TNC may send often.
 4. **TX BANDS** (item 13) must include the band, as for talking: the TNC transmits only where PTT
    would (see [Transmitting](Transmitting)).
@@ -151,8 +153,9 @@ and scanning pause, and AUTO OFF doesn't switch it off. They carry on when you l
   chip, so the TNC hears the audio through a pin meant for the beep (see
   [docs/HARDWARE.md](https://github.com/limehawk/td-h3-fw/blob/main/docs/HARDWARE.md), "P4.6 as an
   audio input"). Strong, clean packets decode well; weak or distorted ones are missed more often
-  than by a dedicated TNC. It always receives narrow, whatever the slot says: on wide the audio at
-  that pin is about half, too little.
+  than by a dedicated TNC. It is fussier than one about the balance of the two tones: packets
+  sent with the high tone a little louder, as most radios send them, decode best; packets with the
+  low tone clearly louder are missed.
 - **Up to 4 packets wait to go out.** The radio sends all of them in one transmission, one after
   another, so a connected-mode app (a BBS or node client) can use a window (MAXFRAME) of up to 4.
   A packet the app sends while 4 wait is dropped (`DROP`). A packet may be AX.25's longest, 330
