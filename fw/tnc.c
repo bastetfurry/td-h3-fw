@@ -46,11 +46,13 @@
 // pre-emphasis, so the gains put it in (the generator itself gives 2200 Hz 0.9 dB under 1200 Hz). The gain is
 // close to linear here (no level control in the tone path, REG_2B bit 0 either way, unlike the RT-890's
 // BK4819). The old wide 80/96 was about 3.5 dB hotter than the RT-890; on wide a gain over ~96 overloads the
-// tone path. Deviation is not measured yet: the RT-890's limiter suggests ~3.2 kHz wide, ~2.1 kHz narrow.
-#define TX_L1_WIDE   40                     // wide: 1200 Hz
-#define TX_L2_WIDE   74                     //       2200 Hz
-#define TX_L1_NARROW 45                     // narrow: 1200 Hz
-#define TX_L2_NARROW 84                     //         2200 Hz
+// tone path. The RT-890's deviation, measured with an RTL-SDR (FM-demodulated IQ), is now 2200 Hz at 3.1 kHz
+// wide and 2.3 kHz narrow, ~1 dB under the usual 3.5 / 2.5 kHz; these gains match it (the TD-H3's own RF
+// knocked the SDR's USB out, so it was matched through the receiver).
+#define TX_L1_WIDE   42                     // wide: 1200 Hz
+#define TX_L2_WIDE   78                     //       2200 Hz, ~3.1 kHz
+#define TX_L1_NARROW 60                     // narrow: 1200 Hz
+#define TX_L2_NARROW 100                    //         2200 Hz, ~2.3 kHz (the gain grows faster than linear up here)
 #define TX_2B 0x0000                        // REG_2B while sending (see above)
 // REG_43 bit 2 on receive: +6 dB after the FM detector, for the swing P4.6 needs. On wide it makes up the
 // detector's half audio (0 of 4 beacons without it, receiving wide; 13 of 20 against 20 of 20 from a UV-K5).

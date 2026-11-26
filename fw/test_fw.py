@@ -4521,7 +4521,7 @@ def test_tnc_build_menu(cpu):              # TNC build: its own item 31 and key 
 def tnc_tx_check(cpu, narrow):              # a frame from the host on the air, bit for bit, at the slot's bandwidth
     tnc_open(cpu, '144800')
     frame, kiss = kiss_frame(b'>TD-H3 TNC TX test \xc0\xdb escaped')   # FEND and FESC inside: KISS escapes
-    l1, l2, bw = (45, 84, 0x4848) if narrow else (40, 74, 0x3628)
+    l1, l2, bw = (60, 100, 0x4848) if narrow else (42, 78, 0x3628)
     start = len(cpu.bk.writes)
     cpu.uart_in.extend(kiss)
     ok = cpu.run(400_000_000, until=lambda: any(w == (0x70, 0) for w in cpu.bk.writes[start:]))
@@ -4563,6 +4563,24 @@ def test_tnc_tx_narrow(cpu):               # TNC: a narrow slot sends narrow, wi
     menu(cpu, 'BW', ['UP', 'EXIT'])        # the slot NARROW
     assert cpu.bk.regs[0x43] == 0x4848, hex(cpu.bk.regs[0x43])
     tnc_tx_check(cpu, narrow=True)
+
+
+def test_tnc_bw_from_menu(cpu):            # TNC: BANDWIDTH changed, then TNC from the menu without leaving it: narrow
+    if not os.path.exists(FW_TNC):
+        print('  (%s absent, skipped)' % FW_TNC)
+        return
+    cpu = boot(FW_TNC)
+    keys(cpu, '144800')
+    cpu.run(1_000_000)
+    cpu.uart_baud = 38400
+    menu(cpu, 'BW', ['UP'])                # NARROW, still in the menu
+    i = MENU.index('TNC') + 1
+    keys(cpu, ['%d' % (i // 10), '%d' % (i % 10)])
+    cpu.run(1_000_000)
+    keys(cpu, ['MENU'])
+    cpu.run(20_000_000)
+    assert cpu.bk.regs.get(0x43) == 0x484C, 'TNC opened from the menu right after BANDWIDTH: REG_43 %04X, not narrow' % cpu.bk.regs.get(0x43, 0)
+    keys(cpu, ['EXIT'])
 
 
 def test_tnc_tx_fcs_unshared(cpu):         # TNC: the FCS of a frame to send is computed with sampling off
@@ -4702,7 +4720,7 @@ def test_tnc_kiss_commands(cpu):           # TNC: ACKMODE's ack after the frame 
     start = len(cpu.bk.writes)
     cpu.uart_in.extend(b'\xc0\x06\x01\x20\xc0' + k)
     assert cpu.run(400_000_000, until=lambda: (0x70, 0) in cpu.bk.writes[start:]), 'never sent'
-    assert (0x70, 0x8000 | 40 << 8) in cpu.bk.writes[start:], 'tone 1 not at wide\'s 1200 Hz gain (40) after a SETHARDWARE'
+    assert (0x70, 0x8000 | 42 << 8) in cpu.bk.writes[start:], 'tone 1 not at wide\'s 1200 Hz gain (42) after a SETHARDWARE'
     bits = tnc_air_bits(cpu, start)
     assert tnc_air_frames(cpu, start)[0] == [f], 'the frame after a SETHARDWARE'
     flags = len(re.search(r'(?:01111110)*$', bits[:-1] if bits.endswith('1') else bits).group(0)) // 8
@@ -5114,6 +5132,7 @@ INDEPENDENT = [
     ('TNC build: item 31 and key 8 open the TNC; FM RADIO, WEATHER, WX ALERT hidden; no weather look', test_tnc_build_menu),
     ('TNC build: a KISS frame from the host goes out on the air bit for bit', test_tnc_tx),
     ('TNC build: a narrow slot sends narrow, with its own tone gains', test_tnc_tx_narrow),
+    ('TNC build: BANDWIDTH, then TNC from the menu: the TNC takes the new bandwidth', test_tnc_bw_from_menu),
     ('TNC build: a frame\'s FCS is computed with sampling off (crc_byte unshared)', test_tnc_tx_fcs_unshared),
     ('TNC build: 4 frames from the host go out in order in one key-up, a 5th is dropped', test_tnc_tx_queue),
     ('TNC build: a 316 B frame (AX.25\'s full length) reaches the host whole', test_tnc_long_frame_rx),

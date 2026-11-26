@@ -1258,6 +1258,9 @@ static void codes_screen(void);
 #ifdef TNC
 static void tnc_screen(void)                // MENU TNC, key 8 in this build
 {
+    // The slot afresh: opened from the menu right after BANDWIDTH (or another of the slot's items), ch
+    // still had the old value, as only leaving the menu reloads it; the TNC then sent wide on a narrow slot.
+    retune();
     tnc_mode();
     retune();                               // radio_tune puts back what the TNC changed (AF gain, filters, mute)
 }
