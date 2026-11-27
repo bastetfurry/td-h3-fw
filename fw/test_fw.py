@@ -4428,8 +4428,8 @@ def test_tnc_key_lock(cpu):                # TNC: hold * locks every key, side k
     assert not tnc_running(cpu), 'unlocked: V/M did not leave'
 
 
-def test_tnc_leds(cpu):                    # TNC: left green while a packet comes in, right green for one decoded,
-    if not os.path.exists(FW_TNC):         # right red for one that came in and didn't decode
+def test_tnc_leds(cpu):                    # TNC: left green while a packet comes in, right green for one decoded (its slicer count),
+    if not os.path.exists(FW_TNC):         # right red for one that came in and didn't decode, counted as BAD
         print('  (%s absent, skipped)' % FW_TNC)
         return
     sys.path.insert(0, os.path.join(HERE, '..', 'tools'))
@@ -4454,6 +4454,11 @@ def test_tnc_leds(cpu):                    # TNC: left green while a packet come
         assert (any(l[1] for _, l in seen), any(l[3] and not l[1] for _, l in seen)) == want, \
             '%s: right green %d, right red %d' % ((name,) + (any(l[1] for _, l in seen), any(l[3] and not l[1] for _, l in seen)))
         assert not any(l[2] for _, l in seen), '%s: left red while receiving' % name
+        bad_n = peek16(cpu, symbol(FW_TNC, '_tnc_bad'))
+        assert bad_n == want[1], '%s: BAD %d, want %d' % (name, bad_n, want[1])
+        if want[0]:
+            nsl = cpu.xram[symbol(FW_TNC, '_afsk_nsl')]
+            assert nsl in (1, 2), 'decoded: slicer count %d' % nsl
         keys(cpu, ['EXIT'])
 
 

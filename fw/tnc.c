@@ -396,6 +396,7 @@ static uint8_t rnd(void)
 static __xdata uint8_t txdelay, persist, slottime, txtail, duplex;   // KISS 1-5: TXDELAY, TXTAIL, SLOTTIME
                                             // (10 ms), P (/256), FULLDUPLEX (send whatever is on the channel)
 static __xdata uint16_t frames, sent, dropped, refused;
+__xdata uint16_t tnc_bad;                   // packets that came in (DCD) and didn't decode: the right red light's
 void tnc_rx(uint8_t c)
 {
     switch (k_state) {
@@ -469,6 +470,7 @@ static void heard(void)                     // last = the frame's source: addres
 }
 
 static __xdata int16_t sig, last_dbm;       // the RSSI while the squelch is open; the last frame's, dBm
+static __xdata uint8_t shown_nsl;           // the slicer count on the LAST line (afsk_nsl grows after a hand-out)
 
 // A line of text holds 20 characters: x 4 to 124, 6 pixels each (a 21st loses its last column).
 #define COLS 20
@@ -507,13 +509,15 @@ static void draw(void)
     if (last[0]) {
         uint8_t n = 0, d = last_dbm < 0 ? -last_dbm : last_dbm;
         while (last[n]) n++;
-        if (5 + n + 1 + (last_dbm < 0) + (d > 99 ? 3 : d > 9 ? 2 : 1) + 3 <= COLS) p = cat(p, "LAST ");
+        if (5 + n + 1 + (last_dbm < 0) + (d > 99 ? 3 : d > 9 ? 2 : 1) + 3 + 4 <= COLS) p = cat(p, "LAST ");
         for (uint8_t i = 0; i < n; i++) *p++ = last[i];
         *p++ = ' ';
         if (last_dbm < 0) *p++ = '-';
         p = u2s(p, d, d > 99 ? 3 : d > 9 ? 2 : 1);
         while (*p) p++;
-        p = cat(p, "dBm");
+        p = cat(p, "dBm ");
+        shown_nsl = afsk_nsl;               // how many of the two slicers decoded it: 2/2 a clean signal
+        *p++ = '0' + shown_nsl; *p++ = '/'; *p++ = '0' + AFSK_NSL; *p = 0;
     } else p = cat(p, "NOTHING HEARD YET");
     pad_to(p, COLS);
     text1(4, 78, P_HI);
@@ -538,7 +542,7 @@ static void battery(void)
 
 // The queue line, "QUEUE 4 FREE DROP 99": three fields at fixed columns, always there, each drawn
 // only when it changes; dim while there's nothing to say, lit when there is.
-static __xdata uint8_t shown_q, shown_b, shown_d;   // what's on the screen (0xFF: draw it)
+static __xdata uint8_t shown_q, shown_b, shown_d, shown_bad;   // what's on the screen (0xFF: draw it)
 // The channel field: FREE (dim), SQL (only the squelch open: a carrier, no packet), DCD (a packet coming
 // in, green as the left light): busy 0, 1, 2.
 static const __code char *const __code chan_s[] = {"FREE", "SQL ", "DCD "};
@@ -561,6 +565,14 @@ static void status(uint8_t busy)            // the send side: frames queued, the
         if (buf[0] == '0') buf[0] = ' ';
         lcd_text(4 + 6 * 13, 106, "DROP", 1, d ? P_RED : P_DIM);
         text1(4 + 6 * 18, 106, d ? P_RED : P_DIM);
+    }
+    d = tnc_bad > 99 ? 99 : tnc_bad;
+    if (d != shown_bad) {                   // the TX line's columns 14-19: "BAD 99", packets heard and not decoded
+        shown_bad = d;
+        u2s(buf, d, 2);
+        if (buf[0] == '0') buf[0] = ' ';
+        lcd_text(4 + 6 * 14, 92, "BAD", 1, d ? P_HI : P_DIM);
+        text1(4 + 6 * 18, 92, d ? P_HI : P_DIM);
     }
     if (tx_st != TX_REFUSED || q_n) { if (tx_st < TX_KEYING || tx_st == TX_REFUSED) tx_st = q_n ? TX_WAIT : TX_IDLE; }
     tx_line();
@@ -765,8 +777,8 @@ void tnc_mode(void)
     keyline();
     entry_n = 0;
     freq_line();
-    frames = sent = dropped = refused = 0; last[0] = 0;
-    tx_st = TX_IDLE; tx_drawn = shown_q = shown_b = shown_d = 0xFF;
+    frames = sent = dropped = refused = tnc_bad = 0; last[0] = 0;
+    tx_st = TX_IDLE; tx_drawn = shown_q = shown_b = shown_d = shown_bad = 0xFF;
     txdelay = 27; persist = 63; slottime = 10;   // ~KISS's defaults: 40 flags (267 ms), 1 in 4, 100 ms
     txtail = duplex = 0;                    // 3 closing flags; half duplex
     lfsr = (uint16_t)TL0 << 8 | (uint8_t)ticks | 1;   // never 0: the LFSR would stay there
@@ -834,7 +846,11 @@ void tnc_mode(void)
         // set: hiss can't light it), held 100 ms at least; right green 0.3 s for each one decoded;
         // right red 0.3 s when one came in (DCD 200 ms gone) and none was decoded. Both red: sending.
         if (afsk_dcd() && (sq || !sql_level)) { t_in = now(); if (!ep) { ep = 1; got = 0; } }
-        if (ep && (uint16_t)(now() - t_in) >= 40) { ep = 0; if (!got) { t_bad = now(); bad_led = 1; } }
+        if (ep && (uint16_t)(now() - t_in) >= 40) {
+            ep = 0;
+            if (!got) { t_bad = now(); bad_led = 1; if (++tnc_bad == 0) tnc_bad--; }   // the count stops at 65535
+        }
+        if (last[0] && afsk_nsl != shown_nsl) draw();   // the other slicer's copy came after the hand-out
         if (ok_led && (uint16_t)(now() - t_ok) >= 60) ok_led = 0;
         if (bad_led && (uint16_t)(now() - t_bad) >= 60) bad_led = 0;
         LED_RXU = ep && (uint16_t)(now() - t_in) < 20;

@@ -116,8 +116,8 @@ packet), and a dim `FREE` otherwise.
 | `TNC` and the frequency | The slot it listens and sends on; top right the battery, as on the home screen (red at 20 % or less) |
 | `KISS USB 38400` or `KISS BLUETOOTH 9600` | Where the app connects: the cable, or Bluetooth with BLUETOOTH on |
 | `RX    12  TX     3` | Packets heard and passed to the app, packets sent, since the TNC opened (up to 65535 each) |
-| `LAST N0CALL-9 -43dBm` | The station of the last packet heard and how strong it came in (`NOTHING HEARD YET` before the first; a long callsign drops the word `LAST`) |
-| `TX IDLE` | The sending side, always in the same place: `IDLE` (nothing to send), `WAIT` (packets wait for a free channel), `KEYING` and `SENDING` (on the air), `REFUSED` in red (outside TX BANDS, no factory calibration, or AM/USB; it stays until a packet goes out) |
+| `LAST N0CALL-9 -43dBm 2/2` | The station of the last packet heard, how strong it came in, and how many of the receiver's two slicers decoded it: `2/2` a clean signal, `1/2` one near the edge (`NOTHING HEARD YET` before the first; a long callsign drops the word `LAST`) |
+| `TX IDLE  BAD 0` | The sending side, always in the same place: `IDLE` (nothing to send), `WAIT` (packets wait for a free channel), `KEYING` and `SENDING` (on the air), `REFUSED` in red (outside TX BANDS, no factory calibration, or AM/USB; it stays until a packet goes out). `BAD` counts packets that came in and didn't decode (the right light's red flash; up to 99): a weak or distorted signal, or a collision |
 | `QUEUE 0 FREE DROP 0` | Three fields that never move, dim while there's nothing to say: `QUEUE` how many packets from the app wait (up to 4); the channel: `FREE`, `SQL` (a carrier, no packet) or `DCD` (a packet coming in, green); `DROP` counts packets it couldn't take, in red (4 were already waiting, or one was too long; up to 99) |
 
 The lights show the traffic:

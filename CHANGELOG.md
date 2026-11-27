@@ -11,7 +11,9 @@ starts with its part of this list.
   the app's packets within TX BANDS and passes every packet it hears, APRS and connected mode alike,
   up to AX.25's full 330 bytes. The screen shows the frequency (type a new one, or step with **UP**
   / **DOWN**), the last station heard and its signal, and the send state and queue in fixed places;
-  the lights show packets coming in, decoded, lost and sent. Up to 4 packets wait to go out in one
+  the lights show packets coming in, decoded, lost and sent. `BAD` counts the packets that came
+  in and didn't decode, and the last station's line shows how many of the two slicers decoded it
+  (`2/2`: a clean signal). Up to 4 packets wait to go out in one
   transmission (MAXFRAME 4). It sends and receives wide or narrow as the slot says. It takes KISS TXDELAY, P, SLOTTIME, TXTAIL, FULLDUPLEX and ACKMODE and
   answers Dire Wolf's `TXBUF:` and `TNC:` queries. It waits while a packet is coming in, even one
   too weak to decode, and while SQUELCH (any setting, S-meter or 0) sees a carrier. No hardware
