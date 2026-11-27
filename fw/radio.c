@@ -279,10 +279,13 @@ void radio_init(void)
 }
 
 // Stock's power lookup: VHF/220/UHF bands, 10 MHz segments, low/high tables. Returns the APC
-// duty, or 0xFF for no TX. Ultra-low power is APC 0: the driver stage alone.
+// duty, or 0xFF for no TX. Ultra-low power is APC ULP_DUTY, or LOW's if that is lower: at APC 0 the PA
+// doesn't conduct (an RTL-SDR, 2026-11-27, 144.925: a 0.2 s burst at key-up, then nothing it could see;
+// from 15 on a steady carrier for the whole frame, 15 -> 30 only +3 dB), so 20 stays clear of that edge.
 // MID is ours: the whole part of the square root of LOW x HIGH, the segment's two factory duties'
 // geometric mean (the PA saturates with bias, so their plain average would sit near HIGH).
 // The segment's two bytes are read from the factory table (EEPROM 0x1F50, read only) at each key-up: no RAM copy.
+#define ULP_DUTY 20
 #ifndef NO_TX
 static uint8_t tx_duty(uint32_t f) __reentrant
 {
@@ -305,7 +308,7 @@ static uint8_t tx_duty(uint32_t f) __reentrant
         uint16_t p = lo * d;                // under 200 x 200
         for (d = lo; (uint16_t)(d + 1) * (d + 1) <= p; d++) ;
     }
-    return ch.power == PWR_ULP ? 0 : ch.power == PWR_LOW ? lo : d;
+    return ch.power == PWR_ULP ? (lo < ULP_DUTY ? lo : ULP_DUTY) : ch.power == PWR_LOW ? lo : d;
 }
 #endif
 

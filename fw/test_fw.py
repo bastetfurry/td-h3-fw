@@ -2417,7 +2417,7 @@ def test_ultra_low_power(cpu):
     p = pins(cpu)
     cpu.key = None
     cpu.run(1_000_000)
-    assert p['TXV'] and p['APC'] == 0 and cpu.bk.regs.get(0x30) == 0xBFF1, p
+    assert p['TXV'] and p['APC'] == 20 and cpu.bk.regs.get(0x30) == 0xBFF1, p
 
 
 def test_tone_scan_copy(cpu):
