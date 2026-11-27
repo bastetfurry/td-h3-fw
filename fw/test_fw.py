@@ -4442,6 +4442,9 @@ def test_tnc_leds(cpu):                    # TNC: left green while a packet come
         cpu = boot(FW_TNC)
         tnc_open(cpu, '144800')
         cpu.bk.busy = lambda f: True       # the packet's carrier: the squelch open (the DCD light goes through it)
+        bad_at = symbol(FW_TNC, '_tnc_bad')
+        if want[1]:
+            poke16(cpu, bad_at, 99)        # the count wraps where its field ends: 99, then 0
         cpu.p46, cpu.p46_isr = n, 0
         seen = []
         while cpu.p46_isr <= len(n) + 3000:    # and past the capture: half ones, as the servo aims
@@ -4454,8 +4457,8 @@ def test_tnc_leds(cpu):                    # TNC: left green while a packet come
         assert (any(l[1] for _, l in seen), any(l[3] and not l[1] for _, l in seen)) == want, \
             '%s: right green %d, right red %d' % ((name,) + (any(l[1] for _, l in seen), any(l[3] and not l[1] for _, l in seen)))
         assert not any(l[2] for _, l in seen), '%s: left red while receiving' % name
-        bad_n = peek16(cpu, symbol(FW_TNC, '_tnc_bad'))
-        assert bad_n == want[1], '%s: BAD %d, want %d' % (name, bad_n, want[1])
+        bad_n = peek16(cpu, bad_at)
+        assert bad_n == 0, '%s: BAD %d, want 0 (none, or 99 + 1)' % (name, bad_n)
         if want[0]:
             nsl = cpu.xram[symbol(FW_TNC, '_afsk_nsl')]
             assert nsl in (1, 2), 'decoded: slicer count %d' % nsl

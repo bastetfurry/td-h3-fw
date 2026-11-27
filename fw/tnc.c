@@ -404,7 +404,7 @@ void tnc_rx(uint8_t c)
         if (c == FEND) break;               // FEND FEND
         k_cmd = c;
         if (c == 0 || c == 0x0C) {          // data, port 0; with ACKMODE's id first
-            if (q_n == TXQ_N) { if (++dropped == 0) dropped--; k_state = 5; break; }   // the queue is full
+            if (q_n == TXQ_N) { if (++dropped > 99) dropped = 0; k_state = 5; break; }   // the queue is full
             k_slot = wrap(q_head + q_n);    // stays this slot: tx_tick moves q_head and q_n together
             k_p = txq[k_slot];
             q_ack[k_slot][0] = c != 0;
@@ -433,7 +433,7 @@ void tnc_rx(uint8_t c)
     put:
         if (k_id) { q_ack[k_slot][3 - k_id--] = c; break; }   // ACKMODE's two id bytes
         if (k_len < AFSK_MAX - 2) k_p[k_len++] = c;   // room for the FCS
-        else { if (++dropped == 0) dropped--; k_state = 5; }
+        else { if (++dropped > 99) dropped = 0; k_state = 5; }
         break;
     case 4:
         if (k_cmd == 1) txdelay = c; else if (k_cmd == 2) persist = c; else if (k_cmd == 3) slottime = c;
@@ -548,7 +548,7 @@ static __xdata uint8_t shown_q, shown_b, shown_d, shown_bad;   // what's on the 
 static const __code char *const __code chan_s[] = {"FREE", "SQL ", "DCD "};
 static void status(uint8_t busy)            // the send side: frames queued, the channel's state, frames dropped
 {
-    uint8_t d = dropped > 99 ? 99 : dropped;
+    uint8_t d = dropped;                    // DROP and BAD go 0-99, then 0 again: what their field shows
     if (q_n != shown_q) {                   // columns 0-6
         shown_q = q_n;
         buf[0] = '0' + q_n; buf[1] = 0;
@@ -566,7 +566,7 @@ static void status(uint8_t busy)            // the send side: frames queued, the
         lcd_text(4 + 6 * 13, 106, "DROP", 1, d ? P_RED : P_DIM);
         text1(4 + 6 * 18, 106, d ? P_RED : P_DIM);
     }
-    d = tnc_bad > 99 ? 99 : tnc_bad;
+    d = tnc_bad;
     if (d != shown_bad) {                   // the TX line's columns 14-19: "BAD 99", packets heard and not decoded
         shown_bad = d;
         u2s(buf, d, 2);
@@ -710,13 +710,11 @@ static void send(void)                      // the queued frames on the air, if 
         bk_write(0x50, 0x3B20);
         radio_tx(0);                        // the tail, then radio_tune: the receiver as the slot has it
         LED_TXU = LED_TXV = 0;
-        t = sent + tx_cnt;
-        sent = t < sent ? 0xFFFF : t;
+        sent += tx_cnt;                     // RX and TX: 65535 (all their 5 places show), then 0
         tx_st = TX_IDLE;                    // status() makes it WAIT while frames are left
     } else {                                // every queued frame would be refused the same way
         EA = 0; n = q_n; q_head = wrap(q_head + n); q_n = 0; q_bytes = 0; EA = 1;
-        t = refused + n;
-        refused = t < refused ? 0xFFFF : t;
+        refused += n;
         tx_st = TX_REFUSED;
     }
     lights(0); tx = 0;
@@ -764,7 +762,7 @@ void tnc_mode(void)
     static const __code label_t lb[] = {{16, 14, 2, P_HI, "TNC"}, {4, 36, 1, P_DIM, "AX.25 AFSK 1200"},
         {4, 46, 1, P_DIM, "KISS BLUETOOTH 9600"}};
     uint8_t k, i, sq = 0, o, seen, ep = 0, got = 0, ok_led = 0, bad_led = 0;
-    uint16_t t_slot = now(), t_batt = now(), t_in = 0, t_ok = 0, t_bad = 0, c16;
+    uint16_t t_slot = now(), t_batt = now(), t_in = 0, t_ok = 0, t_bad = 0;
 
     // The selected slot as tuned, awake; its audio out whatever the squelch says, at full gain, flat.
     radio_tune();
@@ -834,8 +832,7 @@ void tnc_mode(void)
         status(afsk_dcd() ? 2 : sq ? 1 : 0);
         if ((uint16_t)(now() - t_batt) >= 2000) { t_batt = now(); battery(); }   // every 10 s
         if (k_count != seen) {              // frames gone to the host (kiss_next)
-            c16 = frames + (uint8_t)(k_count - seen);   // the counts stop at 65535
-            frames = c16 < frames ? 0xFFFF : c16;
+            frames += (uint8_t)(k_count - seen);   // 65535, then 0
             seen = k_count;
             got = 1; t_ok = now(); ok_led = 1;
             last_dbm = sq ? sig : bk_dbm(); // squelch 0 never opens: a reading now then
@@ -848,7 +845,7 @@ void tnc_mode(void)
         if (afsk_dcd() && (sq || !sql_level)) { t_in = now(); if (!ep) { ep = 1; got = 0; } }
         if (ep && (uint16_t)(now() - t_in) >= 40) {
             ep = 0;
-            if (!got) { t_bad = now(); bad_led = 1; if (++tnc_bad == 0) tnc_bad--; }   // the count stops at 65535
+            if (!got) { t_bad = now(); bad_led = 1; if (++tnc_bad > 99) tnc_bad = 0; }
         }
         if (last[0] && afsk_nsl != shown_nsl) draw();   // the other slicer's copy came after the hand-out
         if (ok_led && (uint16_t)(now() - t_ok) >= 60) ok_led = 0;
