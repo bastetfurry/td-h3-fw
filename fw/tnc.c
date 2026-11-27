@@ -536,10 +536,13 @@ static void battery(void)
     lcd_fillp(114, 3, (uint8_t)(pct + 12) / 25 * 2, 3, c);
 }
 
-// The queue line, "QUEUE 4 BUSY DROP 99": three fields at fixed columns, always there, each drawn
+// The queue line, "QUEUE 4 FREE DROP 99": three fields at fixed columns, always there, each drawn
 // only when it changes; dim while there's nothing to say, lit when there is.
 static __xdata uint8_t shown_q, shown_b, shown_d;   // what's on the screen (0xFF: draw it)
-static void status(uint8_t busy)            // the send side: frames queued, the channel busy, frames dropped
+// The channel field: FREE (dim), SQL (only the squelch open: a carrier, no packet), DCD (a packet coming
+// in, green as the left light): busy 0, 1, 2.
+static const __code char *const __code chan_s[] = {"FREE", "SQL ", "DCD "};
+static void status(uint8_t busy)            // the send side: frames queued, the channel's state, frames dropped
 {
     uint8_t d = dropped > 99 ? 99 : dropped;
     if (q_n != shown_q) {                   // columns 0-6
@@ -550,7 +553,7 @@ static void status(uint8_t busy)            // the send side: frames queued, the
     }
     if (busy != shown_b) {                  // columns 8-11
         shown_b = busy;
-        lcd_text(4 + 6 * 8, 106, "BUSY", 1, busy ? P_HI : P_DIM);
+        lcd_text(4 + 6 * 8, 106, chan_s[busy], 1, busy == 2 ? P_OK : busy ? P_HI : P_DIM);
     }
     if (d != shown_d) {                     // columns 13-19: "DROP 99", the count right-aligned
         shown_d = d;
@@ -816,7 +819,7 @@ void tnc_mode(void)
         sq = o;
         open = sq;                          // main.c's: lights() keeps the backlight on while a signal is in
         if (sq) sig = bk_dbm();             // the signal while it's there: the frame ends before the carrier
-        status(sq || afsk_dcd());
+        status(afsk_dcd() ? 2 : sq ? 1 : 0);
         if ((uint16_t)(now() - t_batt) >= 2000) { t_batt = now(); battery(); }   // every 10 s
         if (k_count != seen) {              // frames gone to the host (kiss_next)
             c16 = frames + (uint8_t)(k_count - seen);   // the counts stop at 65535

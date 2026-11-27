@@ -4845,7 +4845,8 @@ def test_tnc_screen_fields(cpu):           # TNC: the send state and the queue l
     q1, t1 = ink(106), ink(92)
     assert cols(q1, 0, 4) == cols(q0, 0, 4), 'QUEUE moved'
     assert cols(q1, 6, 6) != cols(q0, 6, 6), 'the queue count stayed 0'
-    assert cols(q1, 8, 11) == cols(q0, 8, 11), 'BUSY moved or changed shape'
+    assert cols(q1, 8, 11) != cols(q0, 8, 11), 'the channel field stayed FREE with a carrier on'
+    assert any(any(c) for c in cols(q1, 8, 10)) and not any(any(c) for c in cols(q1, 11, 11)), 'SQL not in columns 8-10'
     assert cols(q1, 13, 16) == cols(q0, 13, 16), 'DROP moved'
     for m in (q0, q1):
         assert not any(any(c) for c in cols(m, 7, 7) + cols(m, 12, 12)), 'text between the fields'

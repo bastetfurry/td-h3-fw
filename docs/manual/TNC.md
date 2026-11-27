@@ -105,8 +105,9 @@ up. FULLDUPLEX skips all of this.
 | 1-9 | the squelch open, as on the home screen (signal strength and how quiet the audio gets) |
 | S1-S9 | the squelch open and the S-meter at that level or over (S9 = -93 dBm, 6 dB an S-unit) |
 
-SQUELCH never mutes what the TNC decodes, and the speaker is on **#** alone. `BUSY` on the screen
-lights while a packet or a carrier is on the channel.
+SQUELCH never mutes what the TNC decodes, and the speaker is on **#** alone. The channel field on the
+screen reads `DCD` (green) while a packet comes in, `SQL` while only the squelch is open (a carrier, no
+packet), and a dim `FREE` otherwise.
 
 ## The screen
 
@@ -117,7 +118,7 @@ lights while a packet or a carrier is on the channel.
 | `RX    12  TX     3` | Packets heard and passed to the app, packets sent, since the TNC opened (up to 65535 each) |
 | `LAST N0CALL-9 -43dBm` | The station of the last packet heard and how strong it came in (`NOTHING HEARD YET` before the first; a long callsign drops the word `LAST`) |
 | `TX IDLE` | The sending side, always in the same place: `IDLE` (nothing to send), `WAIT` (packets wait for a free channel), `KEYING` and `SENDING` (on the air), `REFUSED` in red (outside TX BANDS, no factory calibration, or AM/USB; it stays until a packet goes out) |
-| `QUEUE 0 BUSY DROP 0` | Three fields that never move, dim while there's nothing to say: `QUEUE` how many packets from the app wait (up to 4); `BUSY` lights while the channel is in use; `DROP` counts packets it couldn't take, in red (4 were already waiting, or one was too long; up to 99) |
+| `QUEUE 0 FREE DROP 0` | Three fields that never move, dim while there's nothing to say: `QUEUE` how many packets from the app wait (up to 4); the channel: `FREE`, `SQL` (a carrier, no packet) or `DCD` (a packet coming in, green); `DROP` counts packets it couldn't take, in red (4 were already waiting, or one was too long; up to 99) |
 
 The lights show the traffic:
 
