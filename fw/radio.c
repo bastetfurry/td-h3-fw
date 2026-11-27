@@ -286,6 +286,12 @@ void radio_init(void)
 // geometric mean (the PA saturates with bias, so their plain average would sit near HIGH).
 // The segment's two bytes are read from the factory table (EEPROM 0x1F50, read only) at each key-up: no RAM copy.
 #define ULP_DUTY 20
+// The TX path (TXV_N/TXU_N) on this long before the BK4819 transmits, for a TNC key-up (radio_tx(2)) and at
+// ULTRA LOW: switched on together, the PA put out a burst at key-up that decayed over ~250 ms (an RTL-SDR,
+// 2026-11-27: +5 dB over the steady carrier at ULTRA LOW, the same at APC 0-30, so not the bias); 300 ms
+// ahead leaves a clean ~80 ms ramp, 200 ms a remnant 9 dB under. At LOW and up the carrier hides it, and
+// voice PTT keeps its quick key-up.
+#define TX_PRE_MS 300
 #ifndef NO_TX
 static uint8_t tx_duty(uint32_t f) __reentrant
 {
@@ -325,6 +331,10 @@ uint8_t radio_tx(uint8_t on) __reentrant
         paths_off();
         bk_freq(trim(ch.tx));
         bk_tone(ch.tx_tone);
+        if (on == 2 || ch.power == PWR_ULP) {
+            if (ch.tx < MHZ(300)) TXV_N = 0; else TXU_N = 0;
+            delay_ms(TX_PRE_MS);            // no RF yet: the BK4819 isn't transmitting
+        }
         bk_tx_on();
         if (ch.tx < MHZ(300)) TXV_N = 0; else TXU_N = 0;
         delay_ms(10);

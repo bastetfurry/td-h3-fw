@@ -644,7 +644,7 @@ static void send(void)                      // the queued frames on the air, if 
     bk_write(0x2B, TXF);                    // DTMF uses (a precaution: the silent carrier was REG_50 / REG_30, below;
                                             // REG_48 is receive gain, the RT-890 keeps B3FF while sending); TX_2B
     tx = 1; lights(0);                      // the backlight on while sending, LIGHT's time after (main.c)
-    if (radio_tx(1)) {                      // TX BANDS, FM, the factory calibration: or nothing goes out
+    if (radio_tx(2)) {                      // TX BANDS, FM, the factory calibration: or nothing goes out (2: TNC)
         LED_RXU = LED_RXV = 0;
         LED_TXU = LED_TXV = 1;              // both red LEDs while sending: main.c's leds() doesn't run in here
         say(TX_SENDING);

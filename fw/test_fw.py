@@ -2420,6 +2420,55 @@ def test_ultra_low_power(cpu):
     assert p['TXV'] and p['APC'] == 20 and cpu.bk.regs.get(0x30) == 0xBFF1, p
 
 
+class KeyupWatch(list):                    # bk.writes that notes the CPU's icount when REG_30 C1FE (TX on) comes
+    def __init__(self, cpu, base):
+        super().__init__(base)
+        self.cpu, self.t_tx = cpu, None
+
+    def append(self, w):
+        super().append(w)
+        if w == (0x30, 0xC1FE) and self.t_tx is None:
+            self.t_tx = self.cpu.icount
+
+
+def keyup_lead(cpu, key_up, limit=60_000_000):   # instructions from the TX path on to the BK4819 transmitting
+    cpu.bk.writes = KeyupWatch(cpu, cpu.bk.writes)
+    key_up()
+    on = lambda: pins(cpu)['TXV'] or pins(cpu)['TXU']
+    assert cpu.run(limit, until=lambda: on() or cpu.bk.writes.t_tx is not None), 'never keyed up'
+    t_on = cpu.icount if on() else None
+    assert cpu.run(limit, until=lambda: cpu.bk.writes.t_tx is not None and on()), 'TX path or transmitter never on'
+    return cpu.bk.writes.t_tx - (t_on if t_on is not None else cpu.icount)
+
+
+MS_ICOUNT = 800                             # instructions per ms: the emulator's TICK, 4000 per 5 ms timer tick
+
+
+def test_keyup_lead(cpu):                  # the TX path on 300 ms before the BK4819 transmits at ULTRA LOW; at LOW at once
+    def ptt():
+        cpu.key = 'PTT'
+    lead = keyup_lead(cpu, ptt)
+    cpu.key = None
+    cpu.run(1_000_000)
+    assert lead <= 0, 'LOW: PTT waited %d ms before the BK4819 transmitted' % (lead // MS_ICOUNT)
+    menu(cpu, 'POWER', ['DOWN', 'EXIT'])    # LOW -> ULTRA LOW
+    lead = keyup_lead(cpu, ptt)
+    cpu.key = None
+    cpu.run(1_000_000)
+    assert 280 * MS_ICOUNT <= lead <= 360 * MS_ICOUNT, 'ULTRA LOW: TX path on %d ms ahead, not ~300' % (lead // MS_ICOUNT)
+
+
+def test_tnc_keyup_lead(cpu):              # TNC: the TX path on 300 ms before the BK4819 transmits, at any power
+    if not os.path.exists(FW_TNC):
+        print('  (%s absent, skipped)' % FW_TNC)
+        return
+    cpu = boot(FW_TNC)
+    tnc_open(cpu, '144800')
+    frame, kiss = kiss_frame(b'>TD-H3 TNC key-up lead')
+    lead = keyup_lead(cpu, lambda: cpu.uart_in.extend(kiss), 400_000_000)
+    assert 280 * MS_ICOUNT <= lead <= 360 * MS_ICOUNT, 'TNC: TX path on %d ms ahead, not ~300' % (lead // MS_ICOUNT)
+
+
 def test_tone_scan_copy(cpu):
     cpu.bk.busy = lambda f: True
     cpu.bk.ctcss = lambda f: 885
@@ -5028,7 +5077,8 @@ INDEPENDENT = [
     ('beeps are clear (sine) tones', test_clear_tones),
     ('FM chip powered down at boot', test_fm_chip_off_at_boot),
     ('REMOTE V n plays voice prompt n', test_remote_voice),
-    ('ultra-low power = APC 0', test_ultra_low_power),
+    ('ultra-low power = APC 20', test_ultra_low_power),
+    ('key-up: TX path 300 ms ahead at ULTRA LOW, at once at LOW', test_keyup_lead),
     ('MID saves as 2, High as stock\'s 1, ULP as 3', test_power_saved_as_stock),
     ('tone scan + copy (long 6)', test_tone_scan_copy),
     ('DCS tone scan: rotated inverted word -> D754I', test_tone_scan_dcs),
@@ -5132,6 +5182,7 @@ INDEPENDENT = [
     ('TNC build: item 31 and key 8 open the TNC; FM RADIO, WEATHER, WX ALERT hidden; no weather look', test_tnc_build_menu),
     ('TNC build: a KISS frame from the host goes out on the air bit for bit', test_tnc_tx),
     ('TNC build: a narrow slot sends narrow, with its own tone gains', test_tnc_tx_narrow),
+    ('TNC build: TX path 300 ms ahead of the transmitter', test_tnc_keyup_lead),
     ('TNC build: BANDWIDTH, then TNC from the menu: the TNC takes the new bandwidth', test_tnc_bw_from_menu),
     ('TNC build: a frame\'s FCS is computed with sampling off (crc_byte unshared)', test_tnc_tx_fcs_unshared),
     ('TNC build: 4 frames from the host go out in order in one key-up, a 5th is dropped', test_tnc_tx_queue),
