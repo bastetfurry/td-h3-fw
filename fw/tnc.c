@@ -307,6 +307,11 @@ static __xdata uint16_t k_len;              // parameter's byte, 5 skipping to t
 static __xdata uint8_t t_g1, t_g2, t_txf = TX_2B, t_rxg = RX_GAIN, t_rxn = RX_GAIN;
 static __xdata uint16_t t_rx2b = 0x0100;
 static __xdata uint8_t t_wr[4], t_wb[4];
+// "P" hi lo: REG_36 (the BK4819's own PA driver: bias, gains) written at key-up when not 0; "Q" answers
+// "R36:" and REG_36 as read at the last key-up (before any "P"), decimal
+static __xdata uint16_t t_r36, t_r36read;
+// "A" d on: the APC duty (PA bias, 0..200, sys.c apc) right after radio_tx's own, at each key-up, while on is not 0
+static __xdata uint8_t t_apc, t_apc_on;
 #define TXF t_txf
 #define RXG t_rxg
 #define RXN t_rxn
@@ -322,7 +327,14 @@ static void hw_answer(void)
 {
     __xdata char *p;
 #ifdef TNC_TEST
-    if (!hw_n && (hw_q[0] == 'G' || hw_q[0] == 'F' || hw_q[0] == 'R' || hw_q[0] == 'W' || hw_q[0] == 'N' || hw_q[0] == 'E')) {
+    if (!hw_n && hw_q[0] == 'Q') {
+        hw_n = u2s(cat(hw_r, "R36:"), t_r36read, 5) + 5 - hw_r;
+        if (!k_out) hw_start();
+        return;
+    }
+    if (!hw_n && (hw_q[0] == 'G' || hw_q[0] == 'F' || hw_q[0] == 'R' || hw_q[0] == 'W' || hw_q[0] == 'N' || hw_q[0] == 'E' || hw_q[0] == 'P' || hw_q[0] == 'A')) {
+        if (hw_q[0] == 'A') { t_apc = hw_q[1]; t_apc_on = hw_q[2]; }
+        if (hw_q[0] == 'P') t_r36 = (uint16_t)(uint8_t)hw_q[1] << 8 | (uint8_t)hw_q[2];
         if (hw_q[0] == 'G') { t_g1 = hw_q[1]; t_g2 = hw_q[2]; }
         else if (hw_q[0] == 'N') t_rxn = hw_q[1];
         else if (hw_q[0] == 'E') t_rx2b = (uint16_t)(uint8_t)hw_q[1] << 8 | (uint8_t)hw_q[2];
@@ -333,6 +345,7 @@ static void hw_answer(void)
                 if (!t_wr[i] || (t_wr[i] == hw_q[1] && (t_wb[i] & 15) == (hw_q[2] & 15))) { t_wr[i] = hw_q[1]; t_wb[i] = hw_q[2]; break; }
         }
         else if (hw_q[0] == 'F') t_txf = hw_q[1];
+        else if (hw_q[0] == 'P' || hw_q[0] == 'A') ;
         else t_rxg = hw_q[1];
         hw_n = cat(hw_r, "SET") - hw_r;
         if (!k_out) hw_start();
@@ -645,6 +658,9 @@ static void send(void)                      // the queued frames on the air, if 
         bk_write(0x19, 0x9041);
         bk_write(0x51, 0);
 #ifdef TNC_TEST
+        t_r36read = bk_read(0x36);
+        if (t_r36) bk_write(0x36, t_r36);
+        if (t_apc_on) apc(t_apc > 200 ? 200 : t_apc);
         for (s = 0; s < 4; s++) if (t_wr[s]) {
             t = bk_read(t_wr[s]);
             bk_write(t_wr[s], t_wb[s] & 0x80 ? t | 1u << (t_wb[s] & 15) : t & ~(1u << (t_wb[s] & 15)));
