@@ -48,11 +48,13 @@
 // BK4819). The old wide 80/96 was about 3.5 dB hotter than the RT-890; on wide a gain over ~96 overloads the
 // tone path. The RT-890's deviation, measured with an RTL-SDR (FM-demodulated IQ), is now 2200 Hz at 3.1 kHz
 // wide and 2.3 kHz narrow, ~1 dB under the usual 3.5 / 2.5 kHz; these gains match it (the TD-H3's own RF
-// knocked the SDR's USB out, so it was matched through the receiver).
+// knocked the SDR's USB out, so it was matched through the receiver). Checked on the SDR at ULTRA LOW 2026-11-27:
+// wide 2200 Hz 3.03 kHz, peak 3.33.
 #define TX_L1_WIDE   42                     // wide: 1200 Hz
 #define TX_L2_WIDE   78                     //       2200 Hz, ~3.1 kHz
-#define TX_L1_NARROW 60                     // narrow: 1200 Hz
-#define TX_L2_NARROW 100                    //         2200 Hz, ~2.3 kHz (the gain grows faster than linear up here)
+#define TX_L1_NARROW 58                     // narrow: 1200 Hz
+#define TX_L2_NARROW 96                     //         2200 Hz, ~2.3 kHz (the gain grows faster than linear up here;
+                                            // 60/100 measured on the SDR 2026-11-27: 2200 Hz 2.42, peak 2.58 kHz)
 #define TX_2B 0x0000                        // REG_2B while sending (see above)
 // REG_43 bit 2 on receive: +6 dB after the FM detector, for the swing P4.6 needs. On wide it makes up the
 // detector's half audio (0 of 4 beacons without it, receiving wide; 13 of 20 against 20 of 20 from a UV-K5).

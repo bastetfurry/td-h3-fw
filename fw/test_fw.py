@@ -4521,7 +4521,7 @@ def test_tnc_build_menu(cpu):              # TNC build: its own item 31 and key 
 def tnc_tx_check(cpu, narrow):              # a frame from the host on the air, bit for bit, at the slot's bandwidth
     tnc_open(cpu, '144800')
     frame, kiss = kiss_frame(b'>TD-H3 TNC TX test \xc0\xdb escaped')   # FEND and FESC inside: KISS escapes
-    l1, l2, bw = (60, 100, 0x4848) if narrow else (42, 78, 0x3628)
+    l1, l2, bw = (58, 96, 0x4848) if narrow else (42, 78, 0x3628)
     start = len(cpu.bk.writes)
     cpu.uart_in.extend(kiss)
     ok = cpu.run(400_000_000, until=lambda: any(w == (0x70, 0) for w in cpu.bk.writes[start:]))
