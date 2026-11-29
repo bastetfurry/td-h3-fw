@@ -2458,7 +2458,7 @@ def test_keyup_lead(cpu):                  # the TX path on 300 ms before the BK
     assert 280 * MS_ICOUNT <= lead <= 360 * MS_ICOUNT, 'ULTRA LOW: TX path on %d ms ahead, not ~300' % (lead // MS_ICOUNT)
 
 
-def test_tnc_keyup_lead(cpu):              # TNC: the TX path on 300 ms before the BK4819 transmits, at any power
+def test_tnc_keyup_lead(cpu):              # TNC: at LOW straight on, no tail tone after; at ULTRA LOW the 300 ms lead
     if not os.path.exists(FW_TNC):
         print('  (%s absent, skipped)' % FW_TNC)
         return
@@ -2466,7 +2466,17 @@ def test_tnc_keyup_lead(cpu):              # TNC: the TX path on 300 ms before t
     tnc_open(cpu, '144800')
     frame, kiss = kiss_frame(b'>TD-H3 TNC key-up lead')
     lead = keyup_lead(cpu, lambda: cpu.uart_in.extend(kiss), 400_000_000)
-    assert 280 * MS_ICOUNT <= lead <= 360 * MS_ICOUNT, 'TNC: TX path on %d ms ahead, not ~300' % (lead // MS_ICOUNT)
+    assert lead <= 0, 'TNC at LOW: TX path on %d ms ahead, not at once' % (lead // MS_ICOUNT)
+    n = len(cpu.bk.writes)
+    on = lambda: pins(cpu)['TXV'] or pins(cpu)['TXU']
+    assert cpu.run(100_000_000, until=lambda: not on()), 'the TNC never unkeyed'
+    w = cpu.bk.writes[n:]
+    assert (0x07, 0x046F) not in w and (0x51, 0x903E) not in w, 'TNC key-up ended with a 55 Hz tail tone'
+    cpu = boot(FW_TNC)
+    menu(cpu, 'POWER', ['DOWN', 'EXIT'])    # LOW -> ULTRA LOW
+    tnc_open(cpu, '144800')
+    lead = keyup_lead(cpu, lambda: cpu.uart_in.extend(kiss), 400_000_000)
+    assert 280 * MS_ICOUNT <= lead <= 360 * MS_ICOUNT, 'TNC at ULTRA LOW: TX path on %d ms ahead, not ~300' % (lead // MS_ICOUNT)
 
 
 def test_tone_scan_copy(cpu):
@@ -5191,7 +5201,7 @@ INDEPENDENT = [
     ('TNC build: item 31 and key 8 open the TNC; FM RADIO, WEATHER, WX ALERT hidden; no weather look', test_tnc_build_menu),
     ('TNC build: a KISS frame from the host goes out on the air bit for bit', test_tnc_tx),
     ('TNC build: a narrow slot sends narrow, with its own tone gains', test_tnc_tx_narrow),
-    ('TNC build: TX path 300 ms ahead of the transmitter', test_tnc_keyup_lead),
+    ('TNC build: key-up at once at LOW, 300 ms lead at ULTRA LOW, no tail tone', test_tnc_keyup_lead),
     ('TNC build: BANDWIDTH, then TNC from the menu: the TNC takes the new bandwidth', test_tnc_bw_from_menu),
     ('TNC build: a frame\'s FCS is computed with sampling off (crc_byte unshared)', test_tnc_tx_fcs_unshared),
     ('TNC build: 4 frames from the host go out in order in one key-up, a 5th is dropped', test_tnc_tx_queue),

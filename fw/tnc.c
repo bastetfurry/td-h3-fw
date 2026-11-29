@@ -666,7 +666,8 @@ static void send(void)                      // the queued frames on the air, if 
         // Tones only, as DualTachyon's BK4819_TransmitTone and F4HWN's UV-K1 APRS TX: muted, REG_30 without
         // the mic ADC (bit 2) and with the AF DAC (bit 9), as stock's C3FA in its tone burst; the TX AGC off
         // (REG_19 bit 15, egzumer's bk4819.c: it levelled the tones); no CTCSS/DCS under the AFSK
-        // (REG_51 0: radio_tx put the slot's TX tone on); the tone on, 50 ms to settle, then REG_50 3B20.
+        // (REG_51 0: radio_tx put the slot's TX tone on); the tone on, 10 ms to settle (50 before
+        // 2026-11-29: the carrier is up already, TXDELAY covers the receiver), then REG_50 3B20.
         // REG_50 BB20 (what this firmware's DTMF writes as "mic muted") is the TX mute: left on, the air
         // got a bare carrier (seen on the radio; DTMF sending is silent the same way). bk_tx_on writes
         // REG_19 1041 again for the next PTT; radio_tx(0)'s radio_tune puts REG_30 and REG_51 back.
@@ -685,7 +686,7 @@ static void send(void)                      // the queued frames on the air, if 
 #endif
         bk_write(0x71, TONE_HZ(1200));
         bk_write(0x70, 0x8000 | (uint16_t)tx_l1 << 8);   // tone 1 on
-        delay_ms(50);
+        delay_ms(10);
         bk_write(0x50, 0x3B20);
         tnc_tx = 1;
         TH1 = BIT_RELOAD >> 8; TL1 = (uint8_t)BIT_RELOAD;
@@ -708,7 +709,7 @@ static void send(void)                      // the queued frames on the air, if 
         tnc_tx = 0;
         bk_write(0x70, 0);
         bk_write(0x50, 0x3B20);
-        radio_tx(0);                        // the tail, then radio_tune: the receiver as the slot has it
+        radio_tx(RTX_NOTAIL);               // off without the tail tone, then radio_tune: the receiver as the slot has it
         LED_TXU = LED_TXV = 0;
         sent += tx_cnt;                     // RX and TX: 65535 (all their 5 places show), then 0
         tx_st = TX_IDLE;                    // status() makes it WAIT while frames are left

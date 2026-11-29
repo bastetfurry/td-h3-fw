@@ -286,11 +286,12 @@ void radio_init(void)
 // geometric mean (the PA saturates with bias, so their plain average would sit near HIGH).
 // The segment's two bytes are read from the factory table (EEPROM 0x1F50, read only) at each key-up: no RAM copy.
 #define ULP_DUTY 20
-// The TX path (TXV_N/TXU_N) on this long before the BK4819 transmits, for a TNC key-up (radio_tx(2)) and at
-// ULTRA LOW: switched on together, the PA put out a burst at key-up that decayed over ~250 ms (an RTL-SDR,
-// 2026-11-27: +5 dB over the steady carrier at ULTRA LOW, the same at APC 0-30, so not the bias); 300 ms
-// ahead leaves a clean ~80 ms ramp, 200 ms a remnant 9 dB under. At LOW and up the carrier hides it, and
-// voice PTT keeps its quick key-up.
+// The TX path (TXV_N/TXU_N) on this long before the BK4819 transmits, at ULTRA LOW: switched on together,
+// the PA put out a burst at key-up that decayed over ~250 ms (an RTL-SDR, 2026-11-27: +5 dB over the steady
+// carrier at ULTRA LOW, the same at APC 0-30, so not the bias); 300 ms ahead leaves a clean ~80 ms ramp,
+// 200 ms a remnant 9 dB under. At LOW and up the carrier hides it: no wait there, for the TNC too (it
+// waited on every key-up before 2026-11-29; a fixed wait lengthens each one, TXDELAY is what the
+// receiver needs; the UV-K1 TNC sped up by dropping 75 ms of it).
 #define TX_PRE_MS 300
 #ifndef NO_TX
 static uint8_t tx_duty(uint32_t f) __reentrant
@@ -321,9 +322,9 @@ static uint8_t tx_duty(uint32_t f) __reentrant
 uint8_t radio_tx(uint8_t on) __reentrant
 {
 #ifdef NO_TX
-    if (on) return 0;
+    if (on & ~RTX_NOTAIL) return 0;
 #else
-    if (on) {
+    if (on & ~RTX_NOTAIL) {
         uint8_t d = cal_ok ? tx_duty(ch.tx) : 0xFF;
         if (ch.mode || !tx_allowed(ch.tx) || d == 0xFF) return 0;   // FM only: never AM or USB
         AMP_ON = 0;
@@ -331,7 +332,7 @@ uint8_t radio_tx(uint8_t on) __reentrant
         paths_off();
         bk_freq(trim(ch.tx));
         bk_tone(ch.tx_tone);
-        if (on == 2 || ch.power == PWR_ULP) {
+        if (ch.power == PWR_ULP) {
             if (ch.tx < MHZ(300)) TXV_N = 0; else TXU_N = 0;
             delay_ms(TX_PRE_MS);            // no RF yet: the BK4819 isn't transmitting
         }
@@ -342,7 +343,9 @@ uint8_t radio_tx(uint8_t on) __reentrant
         return 1;
     }
 #endif
-    if (!(bk_opt & BKO_NOTAIL)) {           // stock 0xCCCB: lets other radios close their squelch cleanly
+    // stock 0xCCCB: lets other radios close their squelch cleanly. Not after a TNC key-up (RTX_NOTAIL): it
+    // held the channel 250 ms longer, and a TNC's squelch closes on the carrier as well
+    if (!(on & RTX_NOTAIL) && !(bk_opt & BKO_NOTAIL)) {
         bk_write(0x50, 0xBB20);             // mic muted
         if (ch.tx_tone & TONE_DCS) { bk_write(0x07, 2775); bk_write(0x51, 0x9040); }
         else if (bk_opt & BKO_REVERSE && ch.tx_tone) bk_write(0x52, 0xC310);   // reverse burst: the tone's phase turned

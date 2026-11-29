@@ -219,7 +219,8 @@ void chan_power(uint8_t n);                // step channel n's saved power, roun
 void radio_tune(void);                     // apply ch to BK4819 and RX path
 uint8_t rx_settled(void);                  // the receiver has settled since radio_tune: RSSI and the squelch read true
 void rx_unsettle(void);                    // the receiver just started again: rx_settled waits for it
-uint8_t radio_tx(uint8_t on) __reentrant;              // on: 1 PTT, 2 TNC (TX path on 300 ms ahead), 0 off; 1 = transmitting
+uint8_t radio_tx(uint8_t on) __reentrant;              // on: 1 PTT, 2 TNC, 0 off (| RTX_NOTAIL: no tail tone); 1 = transmitting
+#define RTX_NOTAIL 0x80
 void radio_off(void);
 void radio_init(void);                     // loads factory TX calibration
 void radio_rx_path(uint8_t uhf) __reentrant;
