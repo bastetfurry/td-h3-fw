@@ -237,13 +237,13 @@ class Demod51(Demod):
     the product leaving out again: at 1200 Hz the table repeats every 8, so (Y - Y_old) c; at 2200 Hz
     the old product is Y_old times the table 8 places back). Magnitudes max + 3/8 min, >> 5, at most
     255; tone peaks in 8.8 fixed point (attack 1/32, no decay: anything faster than ~7 s lost the long
-    frames), a = m1200 * peak2200 >> 1 and b likewise, two slicers 2a > 3b and a > b (the third, 3:2,
+    frames), a = m1200 * peak2200 >> 1 and b likewise, two slicers 5a > 6b and a > b (the third, 3:2,
     never decoded a frame alone), a 16-bit DPLL phase whose carry samples the bit (the transition pull
     after the wrap test). The band-pass took WA8LMF track 1 from 509 to 608 unique frames
     (tools/afsksim.py)."""
     def __init__(self):
-        super().__init__(bp=False, agc=True, slicers=((2, 3), (1, 1)))
-        self.sl = [Slicer51(self, wa, wb) for wa, wb in ((2, 3), (1, 1))]
+        super().__init__(bp=False, agc=True, slicers=((5, 6), (1, 1)))
+        self.sl = [Slicer51(self, wa, wb) for wa, wb in ((5, 6), (1, 1))]
         self.maxlen = 332                     # fw/afsk.h AFSK_MAX
         self.pm = self.ps = 16 << 8
         self.ph = [0, 0]; self.dp = [0, 0]
@@ -289,7 +289,7 @@ class Demod51(Demod):
                 v += ((m << 8) - v) >> 5
             setattr(self, t, max(v, 16 << 8))
         a, b = (mm * (self.ps >> 8)) >> 1, (ms * (self.pm >> 8)) >> 1
-        for i, (sl, d) in enumerate(zip(self.sl, (2 * a > 3 * b, a > b))):
+        for i, (sl, d) in enumerate(zip(self.sl, (5 * a > 6 * b, a > b))):
             ph = self.ph[i] + self.step
             wrap = ph >= 0x10000
             ph &= 0xFFFF

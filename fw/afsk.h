@@ -11,7 +11,11 @@
 #define __reentrant
 #endif
 
-#define AFSK_NSL 2                          // slicers: tone weights 2:3 (favours 2200 Hz) and 1:1
+// Slicer 0 5:6 instead of 2:3 (2026-11-29, fw/afsk.c on the host, FM-shaped noise added): 2:3 never decoded a
+// frame the 1:1 one missed, on WA8LMF track 1 nor on SDR captures of the UV-K1 and RT-890 TNCs (the radio
+// showed 1/2 slicers for the K1 at -86 dBm); 5:6 did: WA8LMF 939/933/919 -> 946/943/931 frames at three noise
+// levels, RT-890 25 -> 32 and 11 -> 15 of 40, K1 28 -> 31 of 40. The UV-K1 TNC found the same.
+#define AFSK_NSL 2                          // slicers: tone weights 5:6 (favours 2200 Hz a little) and 1:1
 #ifndef AFSK_MAX
 #define AFSK_MAX 332                        // a frame with its FCS, at most: AX.25's 330 (8 digipeaters, 256 B
 #endif                                      // of info) and the FCS. A longer one is dropped

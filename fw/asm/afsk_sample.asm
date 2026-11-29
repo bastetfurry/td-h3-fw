@@ -1,5 +1,5 @@
 ; asm-for: afsk.c afsk_sample
-; c-sha256: ac7d21a9213d434c
+; c-sha256: 54ce94efb28582bf
 ; afsk_sample: one sample of P4.6's 1-bit audio through the AFSK 1200 demodulator (afsk.c has the C
 ; original). void afsk_sample(uint8_t n): n (how many of 8 reads were 1, 0-8) in DPL.
 ; Runs 9592 times a second, so it is written for time: the state is in internal RAM (afsk_acc, _x1,
@@ -420,7 +420,8 @@ _afsk_sample:
 	rrc	a
 	mov	r4,a
 	mov	r5,b
-; r1 = the decisions: bit 0 slicer 0 (2a > 3b, as a > b && 2 (a - b) > b), bit 1 slicer 1 (a > b)
+; r1 = the decisions: bit 0 slicer 0 (5a > 6b, as a > b && 5 (a - b) > b; from a - b = 0x3334 on 5 (a - b)
+; tops 16 bits and any b, so slicer 0 is set there), bit 1 slicer 1 (a > b)
 	mov	r1,#0
 	clr	c
 	mov	a,r4
@@ -436,19 +437,41 @@ _afsk_sample:
 	mov	a,r3
 	subb	a,r5
 	mov	r7,a
-	mov	a,r6			; doubled; bit 16 drops, as the C's uint16_t (a - b <= 32512 anyway)
+	clr	c
+	mov	a,r6
+	subb	a,#0x34
+	mov	a,r7
+	subb	a,#0x33			; a - b - 0x3334: no borrow when a - b >= 0x3334
+	jnc	00031$
+	mov	a,r6			; r3:r2 = a - b (a is done with)
+	mov	r2,a
+	mov	a,r7
+	mov	r3,a
+	mov	a,r6			; r7:r6 = 4 (a - b): no overflow under 0x3334
 	add	a,r6
 	mov	r6,a
 	mov	a,r7
 	rlc	a
 	mov	r7,a
+	mov	a,r6
+	add	a,r6
+	mov	r6,a
+	mov	a,r7
+	rlc	a
+	mov	r7,a
+	mov	a,r6			; + (a - b): 5 (a - b)
+	add	a,r2
+	mov	r6,a
+	mov	a,r7
+	addc	a,r3
+	mov	r7,a
 	clr	c
 	mov	a,r4
 	subb	a,r6
 	mov	a,r5
-	subb	a,r7			; b - 2 (a - b): borrow when 2 (a - b) > b
+	subb	a,r7			; b - 5 (a - b): borrow when 5 (a - b) > b
 	jnc	00030$
-	mov	r1,#3
+00031$:	mov	r1,#3
 00030$:
 ; slicer 0: ph = afsk_ph[0] + FS_STEP (8199), its carry the bit clock -> r4
 	mov	a,_afsk_ph

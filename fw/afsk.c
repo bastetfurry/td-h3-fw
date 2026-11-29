@@ -200,7 +200,9 @@ void afsk_sample(uint8_t n)
     x = afsk_pk1 >> 8; b = (uint16_t)(m2 * (uint8_t)x) >> 1;
 
     for (s = 0; s < AFSK_NSL; s++) {
-        d = s ? a > b : a > b && (uint16_t)((a - b) << 1) > b;   // 2a > 3b, kept in 16 bits
+        // 5a > 6b as a > b && 5 (a - b) > b, in 16 bits: from a - b = 13108 on, 5 (a - b) overflows but is
+        // over any b (<= 32512) anyway
+        d = s ? a > b : a > b && ((uint16_t)(a - b) >= 13108u || (uint16_t)((a - b) * 5u) > b);
         ph = afsk_ph[s] + FS_STEP;
         t = ph < FS_STEP;                   // the carry: mid-bit, sample now
         if (d != afsk_dprev[s])             // a transition: pull the phase 1/4 of the way to 0x8000
