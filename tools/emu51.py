@@ -272,6 +272,8 @@ class CPU:
         self.uart_baud = 1_000_000   # the computer's end of USB-C (None: any); a mismatch drops bytes both ways
         self.uart_garbled = 0     # bytes dropped for that
         self.uart_tx_due = 0      # icount when SBUF1's byte is out and TI sets
+        self.uart0_tx_due = 0     # likewise SBUF0's (Bluetooth, 9600 baud: 10 bits ~1.04 ms)
+        self.uart0_byte = 833     # instructions a byte on UART0 (a test may slow the link)
         self.idles = 0
         # P4.6 as the TNC's audio input (fw/tnc.c): p46 is a list of n per sample (0-8, tools/afskmodel.py load);
         # each Timer2 interrupt is one read, eight a sample, and the first n of a sample's eight see P4.6
@@ -373,7 +375,7 @@ class CPU:
             self.sfr[0xED] |= 0x80
         elif a == 0x99:  # SBUF0, Bluetooth UART
             self.uart0_out.append(v)
-            self.sfr[0x98] |= 0x02
+            self.uart0_tx_due = self.icount + self.uart0_byte   # TI0 once its 10 bits are out (9600: 833, 800 instructions a ms)
             self.sfr[0x99] = old
         elif a == 0xEB:  # SBUF1 (a write transmits; the receive side is uart_in)
             if self.uart_match():
@@ -557,6 +559,9 @@ class CPU:
         if self.uart_tx_due and icount >= self.uart_tx_due:
             self.uart_tx_due = 0
             sfr[0xEA] |= 0x02
+        if self.uart0_tx_due and icount >= self.uart0_tx_due:
+            self.uart0_tx_due = 0
+            sfr[0x98] |= 0x02
         if self.uart_in and icount - self.uart_t > 2000:   # the computer's bytes, 2.5 ms apart
             b = self.uart_in.pop(0)
             self.uart_t = icount
@@ -615,6 +620,8 @@ class CPU:
                     nxt = min(self._due, skip + 1)
                     if self.uart_tx_due:
                         nxt = min(nxt, self.uart_tx_due)
+                    if self.uart0_tx_due:
+                        nxt = min(nxt, self.uart0_tx_due)
                     if sfr[0xC8] & 3 == 1:
                         nxt = min(nxt, self.t2_due)
                     if self.uart_in:
@@ -633,6 +640,8 @@ class CPU:
             ev = self._due
             if self.uart_tx_due:
                 ev = min(ev, self.uart_tx_due)
+            if self.uart0_tx_due:
+                ev = min(ev, self.uart0_tx_due)
             if sfr[0xC8] & 3 == 1:
                 ev = min(ev, self.t2_due)
             if self.uart_in:

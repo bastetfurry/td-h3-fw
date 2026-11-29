@@ -4776,6 +4776,33 @@ def test_tnc_bluetooth_paced(cpu):         # TNC over Bluetooth: a 316 B frame w
     assert not cpu.sfr[0xA8] & 0x10, 'ES0 off again: PC LINK polls UART0'
 
 
+def test_tnc_bluetooth_long_not_bad(cpu):  # TNC over Bluetooth: a long frame that decoded is no BAD, though it takes
+    if not os.path.exists(FW_TNC):         # longer to reach the host than the DCD's hold (on the radio: 300 B frames,
+        print('  (%s absent, skipped)' % FW_TNC)   # RX 60 and BAD 20, 2026-11-29)
+        return
+    sys.path.insert(0, os.path.join(HERE, '..', 'tools'))
+    import afsksim
+    f = kiss_frame((b'>long ' + bytes(range(65, 91)) * 12)[:300])[0]
+    n = afsksim.front_end(*afsksim.modulate([f]))
+    cpu = boot(FW_TNC)
+    keys(cpu, list('144800'))
+    cpu.run(1_000_000)
+    menu(cpu, 'BT', ['UP'])
+    cpu.uart_baud = 38400
+    menu(cpu, 'TNC', ['UP'])
+    cpu.uart0_out.clear()
+    cpu.uart0_byte = 400_000               # a stalled link: the host gets the frame long after it decoded
+    cpu.bk.busy = lambda f: True           # the packet's carrier: the squelch open
+    bad_at = symbol(FW_TNC, '_tnc_bad')
+    cpu.p46, cpu.p46_isr = n, 0
+    while cpu.p46_isr <= len(n) + 30000:   # 3 s past the frame: the host has it, the episode is over
+        if cpu.p46_isr > len(n): cpu.bk.busy = None
+        cpu.run(20_000)
+    cpu.p46 = None
+    bad_n = peek16(cpu, bad_at)
+    assert bad_n == 0, 'a decoded 300 B frame, still on its way to the host, counted as BAD %d' % bad_n
+
+
 def test_tnc_kiss_commands(cpu):           # TNC: ACKMODE's ack after the frame is out; TXTAIL's flags; SETHARDWARE ignored
     if not os.path.exists(FW_TNC):
         print('  (%s absent, skipped)' % FW_TNC)
@@ -5217,6 +5244,7 @@ INDEPENDENT = [
     ('TNC build: connected-mode frames (SABM, I, RR) reach the host', test_tnc_connected),
     ('TNC build: KISS over Bluetooth (UART0) both ways with BLUETOOTH on', test_tnc_bluetooth),
     ('TNC build: over Bluetooth a 316 B frame whole, resting after every 128 bytes', test_tnc_bluetooth_paced),
+    ('TNC build: over Bluetooth a long decoded frame is no BAD', test_tnc_bluetooth_long_not_bad),
     ('TNC build: the speaker stays on across a send', test_tnc_speaker_after_tx),
     ('TNC build: LIGHT\'s timeout, the first key only lights, a signal keeps it lit', test_tnc_backlight),
     ('TNC build: hold * locks every key, side keys and flashlight too', test_tnc_key_lock),

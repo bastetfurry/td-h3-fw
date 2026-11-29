@@ -844,6 +844,9 @@ void tnc_mode(void)
         // set: hiss can't light it), held 100 ms at least; right green 0.3 s for each one decoded;
         // right red 0.3 s when one came in (DCD 200 ms gone) and none was decoded. Both red: sending.
         if (afsk_dcd() && (sq || !sql_level)) { t_in = now(); if (!ep) { ep = 1; got = 0; } }
+        // decoded is when afsk.c hands the frame over, not when the host has it all: over Bluetooth a long
+        // frame took longer to go out than the DCD's hold, and every 300 B one counted as BAD (2026-11-29)
+        if (ep && afsk_len) got = 1;
         if (ep && (uint16_t)(now() - t_in) >= 40) {
             ep = 0;
             if (!got) { t_bad = now(); bad_led = 1; if (++tnc_bad > 99) tnc_bad = 0; }
