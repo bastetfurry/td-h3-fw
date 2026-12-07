@@ -470,7 +470,7 @@ static void heard(void)                     // last = the frame's source: addres
 }
 
 static __xdata int16_t sig, last_dbm;       // the RSSI while the squelch is open; the last frame's, dBm
-static __xdata uint8_t shown_nsl;           // the slicer count on the LAST line (afsk_nsl grows after a hand-out)
+static __xdata uint8_t shown_slm;           // the slicers on the last-heard line (afsk_slm gains a bit after a hand-out)
 
 // A line of text holds 20 characters: x 4 to 124, 6 pixels each (a 21st loses its last column).
 #define COLS 20
@@ -505,19 +505,17 @@ static void draw(void)
     p = cat(p, "  TX ");
     count(p, sent, 1);
     text1(4, 64, P_FG);
-    p = buf;                                // "LAST N0CALL-9 -43dBm": LAST only if all of it fits
+    p = buf;                                // "N0CALL-15 -105dBm ++": every field in its own columns
     if (last[0]) {
-        uint8_t n = 0, d = last_dbm < 0 ? -last_dbm : last_dbm;
-        while (last[n]) n++;
-        if (5 + n + 1 + (last_dbm < 0) + (d > 99 ? 3 : d > 9 ? 2 : 1) + 3 + 4 <= COLS) p = cat(p, "LAST ");
-        for (uint8_t i = 0; i < n; i++) *p++ = last[i];
-        *p++ = ' ';
+        uint8_t n = 0, d = last_dbm < 0 ? -last_dbm : last_dbm, w = d > 99 ? 3 : d > 9 ? 2 : 1;
+        while (last[n]) *p++ = last[n++];   // the callsign, columns 0-8
+        while (p < buf + 14 - w - (last_dbm < 0)) *p++ = ' ';   // the dBm value right-aligned in columns 10-13
         if (last_dbm < 0) *p++ = '-';
-        p = u2s(p, d, d > 99 ? 3 : d > 9 ? 2 : 1);
+        p = u2s(p, d, w);
         while (*p) p++;
         p = cat(p, "dBm ");
-        shown_nsl = afsk_nsl;               // how many of the two slicers decoded it: 2/2 a clean signal
-        *p++ = '0' + shown_nsl; *p++ = '/'; *p++ = '0' + AFSK_NSL; *p = 0;
+        shown_slm = afsk_slm;               // columns 18-19: slicer 0, then slicer 1, + if it decoded the frame
+        *p++ = shown_slm & 1 ? '+' : '-'; *p++ = shown_slm & 2 ? '+' : '-'; *p = 0;
     } else p = cat(p, "NOTHING HEARD YET");
     pad_to(p, COLS);
     text1(4, 78, P_HI);
@@ -851,7 +849,7 @@ void tnc_mode(void)
             ep = 0;
             if (!got) { t_bad = now(); bad_led = 1; if (++tnc_bad > 99) tnc_bad = 0; }
         }
-        if (last[0] && afsk_nsl != shown_nsl) draw();   // the other slicer's copy came after the hand-out
+        if (last[0] && afsk_slm != shown_slm) draw();   // the other slicer's copy came after the hand-out
         if (ok_led && (uint16_t)(now() - t_ok) >= 60) ok_led = 0;
         if (bad_led && (uint16_t)(now() - t_bad) >= 60) bad_led = 0;
         LED_RXU = ep && (uint16_t)(now() - t_in) < 20;

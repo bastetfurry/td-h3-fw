@@ -55,7 +55,7 @@ static __xdata uint8_t h_since[AFSK_NSL], h_run[AFSK_NSL], h_valid[AFSK_NSL], h_
 __xdata uint16_t afsk_len;
 __xdata uint8_t * __xdata afsk_frame;
 static __xdata uint16_t last_crc, last_len; // the frame handed out last: the other slicer's copy is dropped
-__xdata uint8_t afsk_nsl;                   // how many slicers decoded the frame handed out last (afsk.h)
+__xdata uint8_t afsk_slm;                   // which slicers decoded the frame handed out last: bit s (afsk.h)
 static __xdata uint8_t last_bits;           // for this many more slicer bits (~7 ms): a station's own repeat
                                             // later is a new frame (WA8LMF track 3 is one packet 100 times)
 
@@ -116,9 +116,9 @@ static void got_frame(uint8_t s)
     // Over data and FCS, the register ends at 0xF0B8 exactly when the FCS is right.
     if (h_crc[s] != 0xF0B8 || !is_ax25(f, n)) return;
     fcs = f[n] | (uint16_t)f[n + 1] << 8;
-    if (last_bits && n == last_len && fcs == last_crc) { afsk_nsl++; return; }   // the other slicer's copy
+    if (last_bits && n == last_len && fcs == last_crc) { afsk_slm |= 1 << s; return; }   // the other slicer's copy
     if (afsk_len) return;                   // one still waiting: this one is lost
-    last_len = n; last_crc = fcs; last_bits = 16; afsk_nsl = 1;
+    last_len = n; last_crc = fcs; last_bits = 16; afsk_slm = 1 << s;
     afsk_frame = f; afsk_len = n;   // the slicer goes on: the flag that closed this frame
 }                                           // may open the next (a digipeater's repeat right behind it)
 

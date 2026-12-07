@@ -35,8 +35,8 @@ void afsk_bit(uint8_t s, uint8_t b);        // slicer s's next bit: afsk_sample 
 extern __xdata uint16_t afsk_len;           // 0: nothing waiting
 extern __xdata uint8_t * __xdata afsk_frame;
 void afsk_release(void);
-extern __xdata uint8_t afsk_nsl;            // how many of the AFSK_NSL slicers decoded the last frame handed
-                                            // out (1 at the hand-out, the other's copy follows within 16 bits)
+extern __xdata uint8_t afsk_slm;            // which slicers decoded the last frame handed out, bit s slicer s
+                                            // (one bit at the hand-out, the other's copy follows within 16 bits)
 uint8_t afsk_dcd(void);                     // nonzero while a packet comes in (a preamble's flags, then its bytes)
 uint16_t afsk_fcs(__xdata uint8_t *f, uint16_t n) __reentrant;   // the FCS to send, low byte first
 #endif

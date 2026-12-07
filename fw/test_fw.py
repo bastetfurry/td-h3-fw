@@ -4470,8 +4470,8 @@ def test_tnc_leds(cpu):                    # TNC: left green while a packet come
         bad_n = peek16(cpu, bad_at)
         assert bad_n == 0, '%s: BAD %d, want 0 (none, or 99 + 1)' % (name, bad_n)
         if want[0]:
-            nsl = cpu.xram[symbol(FW_TNC, '_afsk_nsl')]
-            assert nsl in (1, 2), 'decoded: slicer count %d' % nsl
+            slm = cpu.xram[symbol(FW_TNC, '_afsk_slm')]
+            assert slm in (1, 2, 3), 'decoded: slicer mask %d' % slm
         keys(cpu, ['EXIT'])
 
 
