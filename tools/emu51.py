@@ -85,8 +85,8 @@ class BK4819:
                 busy = self.clock() - self.t_tuned < self.settle
                 if reg == 0x63:
                     self.regs[0x63] = 0xFF if busy else 0   # glitch count: high until it settles
-                elif busy:
-                    self.regs[0x67] = 0x40  # -128 dBm: not settled yet
+                elif busy and not self.rise:
+                    self.regs[0x67] = 0x40  # -128 dBm: not settled yet (with rise, its curve says what reads)
             f = self.freq()
             if reg == 0x0C:
                 busy = self.busy and self.busy(f)

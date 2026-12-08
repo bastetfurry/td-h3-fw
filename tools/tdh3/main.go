@@ -81,7 +81,7 @@ func main() {
 		Use:   "backup [FILE]",
 		Short: "Read the whole EEPROM into FILE (read-only: never writes to the radio)",
 		Long: "Uses the clone protocol at 38400. Works with stock firmware, and with td-h3-fw once\n" +
-			"the radio is in PC LINK (MENU, 4 6, MENU). FILE is the 8-byte ident followed by\n" +
+			"the radio is in PC LINK (MENU, 4 8, MENU). FILE is the 8-byte ident followed by\n" +
 			"the 8192 EEPROM bytes. With no FILE it goes in backups/ in the current folder, named by\n" +
 			"the date and time (backups/td-h3-DATE-TIME.bin). A FILE that is already there is never\n" +
 			"replaced unless --force. Restore it with tdh3 restore FILE (all of it), or tdh3 channels\n" +
@@ -183,7 +183,7 @@ func main() {
 	reset := &cobra.Command{
 		Use:   "reset",
 		Short: "Reset every setting to its default (the channels stay; --channels clears them too)",
-		Long: "Over PC LINK (MENU, 4 6, MENU): clears the settings' check byte so the radio loads every\n" +
+		Long: "Over PC LINK (MENU, 4 8, MENU): clears the settings' check byte so the radio loads every\n" +
 			"default, and td-h3-fw restarts by itself to use them. Shows what it will do and waits for\n" +
 			"Enter. The memory channels stay unless --channels; the factory TX calibration is never\n" +
 			"written. It saves the whole radio to backups/td-h3-DATE-TIME.bin in the current folder\n" +
@@ -199,7 +199,7 @@ func main() {
 	restore := &cobra.Command{
 		Use:   "restore BACKUP.bin",
 		Short: "Restore settings from a `tdh3 eeprom backup` file (the channels stay)",
-		Long: "Over PC LINK (MENU, 4 6, MENU): writes only the settings (0x1FC0-0x1FEF) from BACKUP.bin,\n" +
+		Long: "Over PC LINK (MENU, 4 8, MENU): writes only the settings (0x1FC0-0x1FEF) from BACKUP.bin,\n" +
 			"which may come from another TD-H3, reads them back, and td-h3-fw restarts with them. Shows\n" +
 			"what it will do and waits for Enter. The memory channels and the factory TX calibration on\n" +
 			"the radio are never written. It saves the whole radio to backups/td-h3-DATE-TIME.bin in\n" +
@@ -214,7 +214,7 @@ func main() {
 		Use:   "show",
 		Short: "List every menu setting and its value, from the radio (PC LINK) or --file a backup",
 		Long: "Each setting by its menu number and name, with its value as the radio's menu shows it. Reads\n" +
-			"the radio in PC LINK (MENU, 4 6, MENU), or with --file a `tdh3 eeprom backup` file, no radio\n" +
+			"the radio in PC LINK (MENU, 4 8, MENU), or with --file a `tdh3 eeprom backup` file, no radio\n" +
 			"needed. Reads only.",
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
@@ -235,7 +235,7 @@ func main() {
 			"steps UP or DOWN to the value, saves it with MENU and goes home, reading the screen after\n" +
 			"every key, so it works on a radio whose screen you can't see. MODE and OFFSET MHz set the\n" +
 			"selected slot's, as on the radio.\n" +
-			"In PC LINK (MENU, 4 6, MENU): it saves the whole radio to backups/td-h3-DATE-TIME.bin in the\n" +
+			"In PC LINK (MENU, 4 8, MENU): it saves the whole radio to backups/td-h3-DATE-TIME.bin in the\n" +
 			"current folder, writes that one setting, reads it back, and td-h3-fw restarts with it. -p is\n" +
 			"found by itself when there is one radio cable.\n" +
 			"  tdh3 settings set BRIGHTNESS 10\n" +
@@ -258,7 +258,7 @@ func main() {
 	whole := &cobra.Command{
 		Use:   "restore BACKUP.bin",
 		Short: "Restore a backup to the radio: channels, FM presets, settings, CALL ID, DTMF codes",
-		Long: "Over PC LINK (MENU, 4 6, MENU). Reads the radio, shows what will change and waits for Enter,\n" +
+		Long: "Over PC LINK (MENU, 4 8, MENU). Reads the radio, shows what will change and waits for Enter,\n" +
 			"saves the whole radio to backups/td-h3-DATE-TIME.bin in the current folder, then restores\n" +
 			"from BACKUP.bin the channels 1-199 with their names, scan list and groups, the 25 FM radio\n" +
 			"presets, every menu setting with both slots, the CALL ID and the 8 stored DTMF codes, and\n" +
@@ -493,8 +493,8 @@ func main() {
 		ver = "v" + imageVersion("", img)
 	}
 	err := fang.Execute(context.Background(), root, fang.WithVersion(ver), fang.WithColorSchemeFunc(classic))
-	closeWait(false)
 	if err != nil {
+		closeWait(false) // a double-clicked window keeps an error on screen; a success just ends
 		os.Exit(1)
 	}
 }

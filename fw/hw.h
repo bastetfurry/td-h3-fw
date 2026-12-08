@@ -61,29 +61,36 @@ __sfr __at(0xEE) SPDR;
 #define P22CFG    XREG(0xF022)
 #define P2UP      XREG(0xF02A)
 #define P34CFG    XREG(0xF034)
+#define P32CFG    XREG(0xF032)
 #define P35CFG    XREG(0xF035)
 #define P41CFG    XREG(0xF041)
 #define PWMCON    XREG(0xF120)
 #define PWMOE     XREG(0xF121)
 #define PWMPINV   XREG(0xF122)
 #define PWM01PSC  XREG(0xF123)
+#define PWM23PSC  XREG(0xF124)
 #define PWM45PSC  XREG(0xF125)
 #define PWMCNTE   XREG(0xF126)
 #define PWMCNTM   XREG(0xF127)
 #define PWMLOADEN XREG(0xF129)
 #define PWM0DIV   XREG(0xF12A)
 #define PWM1DIV   XREG(0xF12B)
+#define PWM2DIV   XREG(0xF12C)
 #define PWM5DIV   XREG(0xF12F)
 #define PWMP0L    XREG(0xF130)
 #define PWMP0H    XREG(0xF131)
 #define PWMP1L    XREG(0xF132)
 #define PWMP1H    XREG(0xF133)
+#define PWMP2L    XREG(0xF134)
+#define PWMP2H    XREG(0xF135)
 #define PWMP5L    XREG(0xF13A)
 #define PWMP5H    XREG(0xF13B)
 #define PWMD0L    XREG(0xF140)
 #define PWMD0H    XREG(0xF141)
 #define PWMD1L    XREG(0xF142)
 #define PWMD1H    XREG(0xF143)
+#define PWMD2L    XREG(0xF144)
+#define PWMD2H    XREG(0xF145)
 #define PWMD5L    XREG(0xF14A)
 #define PWMD5H    XREG(0xF14B)
 #define BRTCON    XREG(0xF5C0)
@@ -114,7 +121,7 @@ __sbit __at(0xB0) LED_RXV;   // P3.0
 __sbit __at(0xB1) LED_TXV;   // P3.1
 // Two LED spots, each a green (RX) and a red (TX) LED, 1 = lit: L-LED (slot A) on P1.0/P1.2, direct;
 // R-LED (slot B) on P3.0/P3.1, NPN, shared with the Bluetooth module's LED. main.c leds() drives them.
-__sbit __at(0xB2) KEY_LED;   // P3.2
+// P3.2, the keypad light: PWM2 (P32CFG=5), so it can dim (sys.c key_light)
 __sbit __at(0xB3) BT_ON;     // P3.3  Bluetooth module enable
 __sbit __at(0xB6) FM_SDA;    // P3.6  RDA5807M
 __sbit __at(0xB7) FM_SCL;    // P3.7

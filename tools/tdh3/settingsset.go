@@ -199,7 +199,7 @@ func runSet(portName, name, value string) error {
 	defer p.Close()
 	path, mem, err := radioBackup(p)
 	if errors.Is(err, errNoHello) {
-		return errors.New("the radio answered neither REMOTE nor PC LINK: turn REMOTE on (MENU, 4 7, MENU, UP, MENU) or put it in PC LINK (MENU, 4 6, MENU), then run this again")
+		return errors.New("the radio answered neither REMOTE nor PC LINK: turn REMOTE on (MENU, 4 9, MENU, UP, MENU) or put it in PC LINK (MENU, 4 8, MENU), then run this again")
 	}
 	if err != nil {
 		return err

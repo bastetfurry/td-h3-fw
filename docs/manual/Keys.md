@@ -8,7 +8,7 @@
 | Swap slot A / B | **#** |
 | Frequency mode / memory mode | **V/M** |
 | Open the menu | **MENU** |
-| Light a dark screen | Any key: the first press only lights it (**PTT** always transmits) |
+| Light a dark screen | Any key: the first press only lights it (**PTT** always transmits). On a dim screen keys work as usual |
 | Lock / unlock the keys | Hold **\*** (**PTT**, **side key 1** and the flashlight still work locked) |
 | Hear everything, noise too | Hold **1**; again to stop |
 | NOAA weather | Hold **#** |

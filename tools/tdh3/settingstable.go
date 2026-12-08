@@ -56,6 +56,8 @@ var (
 	saveS   = []string{"OFF", "SHORT", "MIDDLE", "LONG"}
 	totS    = []string{"OFF", "030 s", "060 s", "120 s", "180 s"}
 	lightS  = []string{"10 s", "30 s", "ON"}
+	dimS    = []string{"10 s", "30 s", "1 min", "STAY", "OFF"}
+	keylS   = []string{"FULL", "LOW", "OFF"}
 	brightS = []string{"10", "1", "2", "3", "4", "5", "6", "7", "8", "9"}
 	apoS    = []string{"OFF", "30 min", "60 min", "120 min"}
 	offOn   = []string{"OFF", "ON"}
@@ -109,20 +111,22 @@ var settingsTable = []setting{
 	{num: 24, name: "DUAL WATCH", kind: kList, off: 4, shift: 2, width: 1, n: 2, def: 1, labels: offOn},
 	{num: 25, name: "PRIORITY", kind: kPrio, field: "prio", off: 14},
 	{num: 37, name: "LIGHT", kind: kList, off: 3, shift: 6, width: 2, n: 3, def: 1, labels: lightS},
-	{num: 38, name: "BRIGHTNESS", kind: kList, field: "bright", off: 12, shift: 4, width: 4, n: 10, def: 0, labels: brightS},
-	{num: 39, name: "THEME", kind: kList, field: "theme", off: 12, shift: 0, width: 4, n: 9, def: 0, labels: themeS},
-	{num: 40, name: "DIGITS", kind: kList, off: 6, shift: 6, width: 2, n: 3, def: 0, labels: digitsS},
-	{num: 41, name: "KEY BEEP", kind: kList, off: 4, shift: 4, width: 1, n: 2, def: 1, labels: offOn},
-	{num: 42, name: "KEY LOCK", kind: kList, off: 5, shift: 7, width: 1, n: 2, def: 0, labels: klockS},
-	{num: 43, name: "BELL", kind: kList, off: 4, shift: 7, width: 1, n: 2, def: 0, labels: offOn},
-	{num: 44, name: "WX ALERT", kind: kWx, field: "wx", off: 15, width: 8, n: 8, def: 0},
-	{num: 45, name: "AUTO OFF", kind: kList, off: 5, shift: 0, width: 2, n: 4, def: 0, labels: apoS},
-	{num: 46, name: "BATT SAVE", kind: kList, off: 3, shift: 4, width: 2, n: 4, def: 2, labels: saveS},
-	{num: 48, name: "REMOTE", kind: kList, off: 4, shift: 6, width: 1, n: 2, def: 0, labels: offOn},
-	{num: 49, name: "BLUETOOTH", kind: kList, off: 4, shift: 5, width: 1, n: 2, def: 0, labels: offOn},
-	{num: 50, name: "FREQ CAL", kind: kCal, field: "fcal", off: 20, lo: -100, hi: 100, unit: 0.1, fmtc: "%+.1f ppm"},
-	{num: 51, name: "METER CAL", kind: kCal, field: "mcal", off: 21, lo: -40, hi: 40, unit: 1, fmtc: "%+.0f dB"},
-	{num: 52, name: "BATT CAL", kind: kCal, field: "bcal", off: 22, lo: -50, hi: 50, unit: 0.02, fmtc: "%+.2f V"},
+	{num: 38, name: "DIM", kind: kList, off: 19, shift: 0, width: 3, n: 5, def: 0, labels: dimS},
+	{num: 39, name: "BRIGHTNESS", kind: kList, field: "bright", off: 12, shift: 4, width: 4, n: 10, def: 0, labels: brightS},
+	{num: 40, name: "KEY LIGHT", kind: kList, off: 19, shift: 3, width: 2, n: 3, def: 0, labels: keylS},
+	{num: 41, name: "THEME", kind: kList, field: "theme", off: 12, shift: 0, width: 4, n: 9, def: 0, labels: themeS},
+	{num: 42, name: "DIGITS", kind: kList, off: 6, shift: 6, width: 2, n: 3, def: 0, labels: digitsS},
+	{num: 43, name: "KEY BEEP", kind: kList, off: 4, shift: 4, width: 1, n: 2, def: 1, labels: offOn},
+	{num: 44, name: "KEY LOCK", kind: kList, off: 5, shift: 7, width: 1, n: 2, def: 0, labels: klockS},
+	{num: 45, name: "BELL", kind: kList, off: 4, shift: 7, width: 1, n: 2, def: 0, labels: offOn},
+	{num: 46, name: "WX ALERT", kind: kWx, field: "wx", off: 15, width: 8, n: 8, def: 0},
+	{num: 47, name: "AUTO OFF", kind: kList, off: 5, shift: 0, width: 2, n: 4, def: 0, labels: apoS},
+	{num: 48, name: "BATT SAVE", kind: kList, off: 3, shift: 4, width: 2, n: 4, def: 2, labels: saveS},
+	{num: 50, name: "REMOTE", kind: kList, off: 4, shift: 6, width: 1, n: 2, def: 0, labels: offOn},
+	{num: 51, name: "BLUETOOTH", kind: kList, off: 4, shift: 5, width: 1, n: 2, def: 0, labels: offOn},
+	{num: 52, name: "FREQ CAL", kind: kCal, field: "fcal", off: 20, lo: -100, hi: 100, unit: 0.1, fmtc: "%+.1f ppm"},
+	{num: 53, name: "METER CAL", kind: kCal, field: "mcal", off: 21, lo: -40, hi: 40, unit: 1, fmtc: "%+.0f dB"},
+	{num: 54, name: "BATT CAL", kind: kCal, field: "bcal", off: 22, lo: -50, hi: 50, unit: 0.02, fmtc: "%+.2f V"},
 }
 
 // The settings' other bytes, not menu items: which slot is selected, each slot, the FM station.

@@ -60,7 +60,7 @@ Read from the schematic's vector data (U2 pin numbers joined to net labels throu
 | 25 | P3.5 | H-LED | flashlight, PWM5 (`P35CFG`=5), period 200. On this chip `PxnCFG`=5 (stock's code for its PWM pins) put P3.5 on PG5: a probe build drove PWM2-5 in turn and only PG5 lit the LED. The CMS8S6990C manual's PG2 code 0x14 left it dark |
 | 26 | P3.4 | BATT_AD | ADC channel 8 (`P34CFG`=1) |
 | 27 | P3.3 | BT_ON/OFF | Bluetooth module power |
-| 28 | P3.2 | KEY_LED | keypad backlight |
+| 28 | P3.2 | KEY_LED | keypad backlight, PWM2 (`P32CFG`=5, period 200): a probe build on the radio (2026-11-30) ran PWM2-5 and 0 in turn on it at 25%, and only PWM2 dimmed the keypad |
 | 29 | P3.1 | TX_VLED | R-LED TX diode D32, **1 = lit** (NPN Q26 sinks it from BATT1 via R42 150R; the Bluetooth module's BTLED also sinks it through Q28) |
 | 30 | P3.0 | RX_VLED | R-LED RX diode D29, **1 = lit** (NPN Q18, R909 150R; BTLED via Q27) |
 | 31 | P1.0 | RX_ULED | L-LED RX diode D30, **1 = lit** (pin drives it through R9 150R) |
@@ -126,7 +126,7 @@ What it's good for in our UI: the small text can come from the 5x7 table and our
 | Function | Registers |
 |---|---|
 | RSSI | `REG_67 & 0x1FF` / 2 - 160 = dBm |
-| RSSI at another frequency (scope) | set frequency, `REG_30=0200` then `BFF1`, settle ~1.5 ms, read `REG_67` |
+| RSSI at another frequency (scope) | set frequency, `REG_30=0200` then `BFF1` (required: without it the chip stays on the old frequency), then `REG_67` climbs for ~20 ms; the scope reads it at 7.5 ms and adds 19 dB (fw/scan.c RISE, measured 2026-11-30) |
 | 1050 Hz NOAA alert detect | `REG_51=944A`, tone word 2625 in `REG_07`, flag `REG_0C[11:10]` |
 | Tone scan: CTCSS heard | `REG_68`: bit 15 = none, else `(r & 0x1FFF) × 4843 / 10000` = 0.1 Hz |
 | Tone scan: DCS heard | `REG_69`/`REG_6A` low 12 bits each = 23-bit word, bit 15 of `REG_69` = none |

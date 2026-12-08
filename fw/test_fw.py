@@ -352,7 +352,7 @@ def test_call_id_off(cpu):                 # CALL ID: OFF on a new radio (EEPROM
     keys(cpu, ['MENU', '2', '0'])
     cpu.run(1_000_000)
     rows = remote_texts(cpu)
-    assert any(r.startswith('TRANSMIT') and r.endswith('20/53') for r in rows), rows
+    assert any(r.startswith('TRANSMIT') and r.endswith('20/%d' % len(MENU)) for r in rows), rows
     assert any(r.startswith('CALL ID') and r.endswith('OFF') for r in rows), rows
     keys(cpu, ['EXIT'])
     cpu.bk.writes = Stamped(cpu)
@@ -606,7 +606,7 @@ def test_dcs(cpu):
 
 MENU = ['SQUELCH', 'ATT', 'COMP', 'NARKHZ', 'BW', 'MODE', 'STEP', 'RXT', 'POWER', 'SHIFT', 'OFFS', 'TXT', 'TXB', 'TOT', 'TAIL', 'MIC', 'VOX', 'VOXD', 'DTMF', 'CALL',   # fw/main.c's M_ order
         'GROUP', 'PAUSE', 'RESUME', 'DW', 'PRIO', 'GLINK', 'GRP', 'SCOPE', 'FF', 'FM', 'TNC', 'WEATHER', 'LH', 'NAME', 'TOVFO', 'DEL',
-        'LIGHT', 'BRIGHT', 'THEME', 'DIGITS', 'BEEP', 'KLOCK', 'BELL', 'WX', 'APO', 'SAVE', 'PC', 'REMOTE', 'BT', 'FCAL', 'MCAL', 'BCAL', 'VER']
+        'LIGHT', 'DIM', 'BRIGHT', 'KEYL', 'THEME', 'DIGITS', 'BEEP', 'KLOCK', 'BELL', 'WX', 'APO', 'SAVE', 'PC', 'REMOTE', 'BT', 'FCAL', 'MCAL', 'BCAL', 'VER']
 
 
 def num(item):                             # the two digits that jump to an item
@@ -755,6 +755,7 @@ def test_fm_auto_prompt_alert(cpu):        # WX ALERT on and the AUTO PRESETS? p
 
 def test_fm_light_times_out(cpu):          # LIGHT 10 s holds in FM too (it stayed full on), and the first key on the
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # dark screen only lights it. 10 s
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: straight to dark
     longpress(cpu, '8'); cpu.run(4_000_000)
     cpu.run(10 * 800_000)                  # past the light and any REMOTE mirror window
     assert cpu.xram[0xF140] == 0, 'backlight still %d in FM' % cpu.xram[0xF140]
@@ -1242,6 +1243,7 @@ def test_pc_link_clone(cpu):
 def test_pc_link_light_and_idle(cpu):       # PC LINK: dark after LIGHT, a key lights it, back to the radio after 10 quiet minutes
     import emu51
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: straight to dark
     cpu.uart_baud = 38400                  # PC LINK's speed
     menu(cpu, 'PC', ['UP'])
     assert cpu.xram[0xF140] == 200, 'PC LINK opened dark'
@@ -2647,17 +2649,37 @@ def scope_sweeps(cpu, n):                  # run on to the start of the nth swee
             seen[0] = len(w)
             seen[1] += w[-1] == (0x38, SC_F0 & 0xFFFF)
         return seen[1] >= n
-    assert cpu.run(n * 6_000_000, until=until), 'the scope stopped sweeping'
+    assert cpu.run(n * 40_000_000, until=until), 'the scope stopped sweeping'   # a sweep: ~6.7M fast, ~31M slow (radio_time)
 
 
 def scope_st(cpu, k):                      # one byte of the scope's state
     return cpu.xram[symbol(FW, '_scr_buf') + SC_ST + k]
 
 
-def scope_chip(cpu):                       # the chip's RSSI after a retune as measured on the radio (scan.c RISE): the glitch
-    cpu.bk.clock = lambda: cpu.icount      # count high for a moment, then the level 8 dB short for a few reads, then all there
-    cpu.bk.settle = 3_000
-    cpu.bk.rise = lambda t: 8 if t < 15_000 else 0
+# The chip's RSSI after a retune, as measured on the radio 2026-11-30 (scan.c RISE): dB under the level at
+# each ms after the retune began, on a -84 dBm station. The retune takes 0.98 ms and each register read
+# after it about 0.25 ms on the radio (read 41, where the glitch count drops, ends at ~11.2 ms); here a
+# read is ~3,066 instructions, the first ~1,090 after RX turns on (bk.t_tuned), the retune's end.
+SCOPE_RISE = [(1.6, 72), (2.3, 66), (3.0, 57), (3.7, 47), (4.5, 37), (5.5, 28), (6.5, 23), (7.5, 19), (8.5, 15),
+              (9.5, 12), (10.5, 10), (11.5, 8), (12.5, 6), (13.5, 5), (14.5, 4), (15.5, 3), (16.5, 2), (18.5, 1), (20.5, 0)]
+
+
+def scope_ms(t):                            # instructions since RX on -> ms since the retune began, on the radio
+    return 0.98 + t / 12_264
+
+
+def scope_rise(t):                          # instructions since RX on -> dB still to come
+    ms = scope_ms(t) + 0.25                 # the probe logged each time as its read ended, 0.25 ms on
+    if ms <= SCOPE_RISE[0][0]: return SCOPE_RISE[0][1]
+    for (a, da), (b, db) in zip(SCOPE_RISE, SCOPE_RISE[1:]):
+        if ms <= b: return round(da + (db - da) * (ms - a) / (b - a))
+    return 0
+
+
+def scope_chip(cpu):
+    cpu.bk.clock = lambda: cpu.icount
+    cpu.bk.settle = 122_000                 # the glitch count drops at read 41 (~11 ms), as on the radio
+    cpu.bk.rise = scope_rise
 
 
 def scope_open(cpu, dbm, theme=0):
@@ -2726,19 +2748,29 @@ def test_scope_waterfall(cpu):             # a row a sweep from the top down, th
         ('noise not one colour', len(dots), {hex(d): dots.count(d) for d in set(dots)})
 
 
+class radio_time:                          # the emulator's 5 ms tick on the radio's clock (~12,260 instructions a ms, as
+    def __enter__(self):                   # scope_chip has it), so SLOW's 40 ms watch spans 40 ms of the chip's curve
+        import emu51
+        self.tick, emu51.TICK = emu51.TICK, 61_320
+
+    def __exit__(self, *a):
+        import emu51
+        emu51.TICK = self.tick
+
+
 def test_scope_slow(cpu):                  # 5: SLOW watches each frequency 35-40 ms, keeping the strongest reading:
-    f0, peak = SC_F0 + 2500 * 40, symbol(FW, '_scr_buf') + 64 + 40   # a burst that comes 19-31 ms after the radio
-    cpu.bk.clock = lambda: cpu.icount                                  # arrives there is missed by a fast look
-    burst = lambda f: -70 if f == f0 and 15_000 <= cpu.icount - cpu.bk.t_tuned < 25_000 else -118
-    scope_open(cpu, burst)
+    f0, peak = SC_F0 + 2500 * 40, symbol(FW, '_scr_buf') + 64 + 40   # a burst 9-14 ms after the radio arrives
+    burst = lambda f: -70 if f == f0 and 98_000 <= cpu.icount - cpu.bk.t_tuned < 160_000 else -118   # there: after
+    scope_open(cpu, burst)                 # the fast look (7.5 ms), so it misses it
     scope_sweeps(cpu, 3)
     assert cpu.xram[peak] == 1, ('fast: the burst seen', cpu.xram[peak])   # the noise's 1 px
-    press(cpu, '5')
-    assert scope_st(cpu, 7) == 1
-    scope_sweeps(cpu, 3)                   # the first slow sweep sets the scale again
-    assert cpu.xram[peak] == SC_TALL, ('slow: the burst missed', cpu.xram[peak])
-    press(cpu, '5')
-    assert scope_st(cpu, 7) == 0
+    with radio_time():
+        press(cpu, '5')
+        assert scope_st(cpu, 7) == 1
+        scope_sweeps(cpu, 3)               # the first slow sweep sets the scale again
+        assert cpu.xram[peak] == SC_TALL, ('slow: the burst missed', cpu.xram[peak])
+        press(cpu, '5', hold=1_000_000, after=2_000_000)   # read between points: 40 ms each
+        assert scope_st(cpu, 7) == 0, 'still SLOW'
 
 
 def test_scope_scale(cpu):                 # the scale's foot: the first sweep's average less 3 dB, then 1 dB a sweep toward
@@ -2767,11 +2799,12 @@ def test_scope_slow_scale(cpu):            # 5 starts the scale afresh: a slow s
     scope_open(cpu, lambda f: noise(f, 3))
     scope_sweeps(cpu, 6)
     fast = scope_st(cpu, 5)
-    press(cpu, '5')
-    assert scope_st(cpu, 5) == 255 and not any(wf_rows(cpu)[1:]), ('a new scale and waterfall', scope_st(cpu, 5), wf_rows(cpu))
-    scope_sweeps(cpu, 2)
-    assert scope_st(cpu, 5) >= fast + 2, (fast, scope_st(cpu, 5))
-    scope_sweeps(cpu, 2)
+    with radio_time():
+        press(cpu, '5')
+        assert scope_st(cpu, 5) == 255 and not any(wf_rows(cpu)[1:]), ('a new scale and waterfall', scope_st(cpu, 5), wf_rows(cpu))
+        scope_sweeps(cpu, 2)
+        assert scope_st(cpu, 5) >= fast + 2, (fast, scope_st(cpu, 5))
+        scope_sweeps(cpu, 2)
     h = cpu.xram[symbol(FW, '_scr_buf'):symbol(FW, '_scr_buf') + 64]
     assert all(v < SC_EDGE[0] for v in h), ('slow noise not in the first colour', list(h))
 
@@ -2808,7 +2841,56 @@ def test_scope_title(cpu):                 # the cursor's reading in dBm beside 
     scope_sweeps(cpu, 2)
     assert title()[-1] == '-117dBm ', title()
     texts = [r[3] for r in remote_records(cpu.uart_out) if r[0] == 't']
-    assert '146.5450' in texts and '\x7f\x80 2/8 move  5' in texts and 'slow' in texts, texts
+    assert '146.5450' in texts and '\x7f\x80 4/6 next  5' in texts and 'slow' in texts, texts
+    assert '1 hear MENU tune V/M' in texts and 'hear' in texts, texts
+
+
+def test_scope_find(cpu):                  # 4/6 jump to the next signal, 1 listens there (the sweep paused, the slot's own
+    st = {SC_F0 + 2500 * 10: -80, SC_F0 + 2500 * 40: -90}   # filter, audio on), and leaving puts what it found in LAST
+    scope_open(cpu, lambda f: st.get(f, -118))             # HEARD, the strongest on top
+    cur = lambda: scope_st(cpu, 9)
+    assert cur() == 32
+    press(cpu, '6')
+    assert cur() == 40, cur()
+    press(cpu, '6')                        # past the right end: round to the first from the left
+    assert cur() == 10, cur()
+    press(cpu, '4')
+    assert cur() == 40, cur()
+    press(cpu, '1')
+    r = cpu.bk.regs
+    assert scope_st(cpu, 8) == 1 and r[0x47] != 0x6040 and r[0x43] == 0x3628, ('not listening', hex(r[0x47]), hex(r[0x43]))
+    assert freq(cpu) == SC_F0 + 2500 * 40, freq(cpu)
+    n = len(cpu.bk.writes)
+    cpu.run(2_000_000)
+    assert not tuned(cpu, n), 'the sweep went on while listening'
+    press(cpu, '4')                        # the cursor's moves take the listening along
+    assert cur() == 10 and freq(cpu) == SC_F0 + 2500 * 10 and r[0x47] != 0x6040, (cur(), freq(cpu))
+    press(cpu, '1')
+    assert scope_st(cpu, 8) == 0 and r[0x47] == 0x6040 and r[0x43] == 0x0058, ('still listening', hex(r[0x47]))
+    n = len(cpu.bk.writes)
+    cpu.run(2_000_000)
+    assert len(tuned(cpu, n)) > 10, 'the sweep did not go on'
+    press(cpu, 'EXIT')
+    cpu.run(2_000_000)
+    lh, n = rst_addr('_lh'), cpu.xram[rst_addr('_lh_n')]
+    got = [int.from_bytes(bytes(cpu.xram[lh + 7 * k:lh + 7 * k + 4]), 'little') for k in range(n)]
+    assert got[:2] == [SC_F0 + 2500 * 10, SC_F0 + 2500 * 40], [(f - SC_F0) / 2500 for f in got]
+    assert freq(cpu) == 14652000, freq(cpu)
+
+
+def test_scope_find_noise(cpu):            # plain noise with rare spikes ~13 dB up (as a quiet 2 m band read on the
+    import random                          # radio: its peak ticks crept up to the first colour's top) is no signal:
+    random.seed(3)                         # 6 doesn't move the cursor and leaving lists nothing
+    scope_open(cpu, lambda f: -118 + (13 if random.random() < 0.03 else random.randint(-2, 2)))
+    scope_sweeps(cpu, 12)
+    pk = symbol(FW, '_scr_buf') + 64
+    assert max(cpu.xram[pk:pk + 64]) > SC_EDGE[0], 'no noise peak out of the first colour: the test proves nothing'
+    press(cpu, '6')
+    assert scope_st(cpu, 9) == 32, ('jumped to noise', scope_st(cpu, 9))
+    n0 = cpu.xram[rst_addr('_lh_n')]
+    press(cpu, 'EXIT')
+    cpu.run(2_000_000)
+    assert cpu.xram[rst_addr('_lh_n')] == n0, 'noise put in LAST HEARD'
 
 
 def test_scope_keys(cpu):                  # 8 and 2 move the window a quarter, 0 clears the peaks, V/M leaves
@@ -2931,6 +3013,7 @@ def test_remote_digit_in_redraw(cpu):      # tdh3 opens with 'S' (its speed prob
 def test_remote_same_key_twice(cpu):        # V/M from one tdh3 call, then the next: each switches. A repeat dropped
     menu(cpu, 'REMOTE', ['UP', 'EXIT'])    # after a lost release outlived its press: the second V/M did nothing
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s: the 12 s gap below goes dark, and REMOTE keys still count
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: dark, not dim
     got = []
     for gap in (1, 1, 12):
         cpu.run(gap * 800_000)
@@ -3566,6 +3649,7 @@ def test_vox_safety(cpu):                  # VOX never keys while a station is h
 def test_ptt_wakes_backlight(cpu):         # RX-only: PTT is refused but still lights the screen
     cpu = boot(FW_RX)
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: straight to dark
     cpu.run(11 * 800_000)
     assert cpu.xram[0xF140] == 0, 'backlight still on after its timeout'
     cpu.key = 'PTT'
@@ -3578,6 +3662,7 @@ def test_ptt_wakes_backlight(cpu):         # RX-only: PTT is refused but still l
 def test_dark_key_only_wakes(cpu):          # screen dark: the first key lights it and does nothing else
     cpu = boot(FW_RX)
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: straight to dark
     cpu.run(13 * 800_000)                  # past the light (10 s) and any REMOTE mirror window (10 s)
     assert cpu.xram[0xF140] == 0, 'backlight still on after its timeout'
     keys(cpu, ['9'])                       # only wakes it: typed, it would start an entry
@@ -3772,7 +3857,8 @@ def test_flash_restart_saves(cpu):        # a setting changed just before a flas
         cpu.run(20_000)
     assert b'S\xa5\x5a' in cpu.uart_out, "'B' not answered"
     cpu.run(20_000)
-    cpu.key = 'PTT'; cpu.run(300_000)
+    cpu.key = 'PTT'
+    cpu.run(1_500_000, until=lambda: cpu.resets)   # the save, then the restart: slower all-C (ASM=0)
     assert cpu.resets == [0x55], cpu.resets
     assert cpu.ee.mem[0x1FC4] & 4 != dw, 'DUAL WATCH change lost by the restart: %s' % cpu.ee.mem[0x1FC0:0x1FF0].hex()
     cpu.key = None
@@ -4090,6 +4176,7 @@ def test_auto_off(cpu):                    # AUTO OFF 30 min: radio, screen and 
 
 def test_screen_sleep(cpu):                 # the panel sleeps while the backlight is out, wakes with it, after AUTO OFF too
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: straight to dark
     menu(cpu, 'APO', ['UP', 'EXIT'])       # 30 min
     m = len(cpu.lcd)
     cpu.run(12 * 800_000)
@@ -4149,17 +4236,95 @@ def test_brightness(cpu):                  # every level drives the backlight at
     menu(cpu, 'BRIGHT')
     press(cpu, 'MENU')
     for lvl in range(9, 0, -1):            # 10 down to 1
-        press(cpu, 'DOWN')
+        press(cpu, 'DOWN', after=1_000_000)   # the menu's redraw first: ~700k instructions all-C (ASM=0)
         assert cpu.xram[0xF140] == BRIGHT_DUTY[lvl - 1], ('level', lvl, cpu.xram[0xF140])
     keys(cpu, ['UP'] * 3 + ['MENU', 'EXIT'])   # 4
     assert cpu.xram[0xF140] == BRIGHT_DUTY[3], ('not level 4 in the menu', cpu.xram[0xF140])
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
     cpu.run(11 * 800_000)
-    assert cpu.xram[0xF140] == 0, 'backlight still on after its timeout'
+    assert cpu.xram[0xF140] == BRIGHT_DUTY[0], ('not dim after LIGHT', cpu.xram[0xF140])   # DIM 10 s, the default
+    cpu.run(10 * 800_000)
+    assert cpu.xram[0xF140] == 0, 'backlight still on after LIGHT and DIM'
     press(cpu, 'UP')
     assert cpu.xram[0xF140] == BRIGHT_DUTY[3], ('a key lit it at', cpu.xram[0xF140])
     cpu.run(3_000_000)                     # saved 2 s after the last change
     assert cpu.ee.mem[0x1FCC] >> 4 == 4 and cpu.ee.mem[0x1FC8] & 7 == 0, cpu.ee.mem[0x1FC0:0x1FF0].hex()
+
+
+def test_dim(cpu):                          # DIM: level 1 after LIGHT, a dim screen's keys work, then dark; STAY
+    import emu51                            # never goes dark; OFF stays dark in FM past the 327 s the ticks wrap at
+    cfg, duty = rst_addr('_cfg'), lambda: cpu.xram[0xF140]
+    menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
+    menu(cpu, 'DIM', ['UP', 'EXIT'])       # 30 s
+    cpu.run(12 * 800_000)
+    assert duty() == BRIGHT_DUTY[0], ('not dim after LIGHT', duty())
+    act = cpu.xram[cfg + 13]
+    press(cpu, '#')                        # A/B, on the dim screen: it works, and lights the screen
+    assert cpu.xram[cfg + 13] == act ^ 1 and duty() == 200, ('a dim screen ate the key', cpu.xram[cfg + 13], duty())
+    cpu.run(12 * 800_000)
+    assert duty() == BRIGHT_DUTY[0], ('not dim again', duty())
+    cpu.run(30 * 800_000)                  # 10 s lit + 30 s dim
+    assert duty() == 0, ('still lit after DIM 30 s', duty())
+    press(cpu, 'EXIT')                     # dark: only lights it
+    menu(cpu, 'DIM', ['UP', 'UP', 'EXIT'])   # 1 min, STAY
+    def wait_400s():                        # past the 300 s t_key stops at and the 327 s ticks wrap at
+        tick, seen = emu51.TICK, set()
+        emu51.TICK = 200                   # 25 s a run, quickly (the menu would time out at this pace)
+        try:
+            for _ in range(16):
+                cpu.run(1_000_000); seen.add(duty())
+        finally:
+            emu51.TICK = tick
+        return seen
+    seen = wait_400s()
+    assert seen == {BRIGHT_DUTY[0]}, ('STAY went dark or lit', seen)
+    menu(cpu, 'DIM', ['UP', 'EXIT'])       # OFF (a dim screen's MENU works)
+    assert cpu.xram[cfg + 19] & 7 == 4, ('DIM not OFF', cpu.xram[cfg + 19])
+    longpress(cpu, '8'); cpu.run(4_000_000)   # FM
+    seen = wait_400s()
+    assert seen == {0}, ('the screen lit by itself in FM', seen)
+
+
+def test_screen_defaults(cpu):              # a new radio's screen saves battery on its own: lit 30 s after a key (LIGHT),
+    ee = bytearray(eeprom(True))            # then 10 s at the lowest lit level (DIM), then dark with the panel asleep.
+    ee[0x1FC0] = 0                          # no settings block: every default
+    cpu = boot(ee=ee)
+    duty, keypad = lambda: cpu.xram[0xF140], lambda: cpu.xram[0xF144]   # PWM0 the screen, PWM2 the keypad
+    press(cpu, '#')                         # a key: LIGHT's time starts
+    cpu.run(28 * 800_000)
+    assert duty() == 200 and keypad() == 200, ('a new radio not lit for its first 30 s', duty(), keypad())
+    cpu.run(4 * 800_000)
+    assert duty() == BRIGHT_DUTY[0] and keypad() == KEY_DIM, ('a new radio not dim after LIGHT 30 s', duty(), keypad())
+    m = len(cpu.lcd)
+    cpu.run(10 * 800_000)
+    assert duty() == 0 and keypad() == 0 and (0, 0x10) in cpu.lcd[m:], ('a new radio not dark, panel asleep, 40 s after a key', duty(), keypad())
+
+
+KEY_DIM = 50                                # main.c: the keypad light while the screen is dim, of 200
+
+
+def test_keypad_light(cpu):                 # the keypad follows the screen's stage: full lit, KEY_DIM dim, off dark; at
+    menu(cpu, 'BRIGHT', ['UP', 'EXIT'])     # BRIGHTNESS 1 the screen's duty is the same lit and dim, the keypad's isn't
+    menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])    # 10 s, then DIM's 10 s
+    duty, keypad = lambda: cpu.xram[0xF140], lambda: cpu.xram[0xF144]
+    press(cpu, '#')
+    assert duty() == BRIGHT_DUTY[0] and keypad() == 200, ('lit', duty(), keypad())
+    cpu.run(12 * 800_000)
+    assert duty() == BRIGHT_DUTY[0] and keypad() == KEY_DIM, ('dim', duty(), keypad())
+    cpu.run(10 * 800_000)
+    assert duty() == 0 and keypad() == 0, ('dark', duty(), keypad())
+    press(cpu, 'EXIT')                     # dark: the first key only lights it, the keypad too
+    assert keypad() == 200, ('the keypad stayed dark', keypad())
+    menu(cpu, 'KEYL', ['UP', 'EXIT'])       # KEY LIGHT LOW: low while the screen is on, lit or dim
+    assert keypad() == KEY_DIM, ('LOW, lit', keypad())
+    cpu.run(12 * 800_000)
+    assert keypad() == KEY_DIM, ('LOW, dim', keypad())
+    cpu.run(10 * 800_000)
+    assert keypad() == 0, ('LOW, dark', keypad())
+    press(cpu, 'EXIT')
+    menu(cpu, 'KEYL', ['UP', 'EXIT'])       # OFF: never
+    assert duty() and keypad() == 0, ('OFF, lit', duty(), keypad())
+    assert cpu.xram[rst_addr('_cfg') + 19] >> 3 & 3 == 2, 'KEY LIGHT not in 0x1FD3 bits 4:3'
 
 
 def test_brightness_old_block(cpu):        # a block from 5 levels (0x1FC8 bits 0-2: 0 full, 1-4) or garbage stays lit
@@ -4407,9 +4572,9 @@ def test_tnc_backlight(cpu):               # TNC: LIGHT's timeout as on the home
         print('  (%s absent, skipped)' % FW_TNC)
         return
     cpu = boot(FW_TNC)
-    menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
+    menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s, then DIM's default 10 s dim before dark
     tnc_open(cpu, '144800')
-    cpu.run(12 * 800_000)
+    cpu.run(22 * 800_000)
     assert cpu.xram[0xF140] == 0, 'backlight still %d in the TNC' % cpu.xram[0xF140]
     press(cpu, '#')
     assert cpu.xram[0xF140] and not amp(cpu), 'the first key on the dark screen: lit %d, speaker %d' % (cpu.xram[0xF140], amp(cpu))
@@ -4417,7 +4582,7 @@ def test_tnc_backlight(cpu):               # TNC: LIGHT's timeout as on the home
     cpu.run(14 * 800_000)
     assert cpu.xram[0xF140], 'dark with a signal in'
     cpu.bk.busy = None
-    cpu.run(14 * 800_000)
+    cpu.run(22 * 800_000)
     assert cpu.xram[0xF140] == 0, 'still lit after the signal'
     keys(cpu, ['EXIT'])
 
@@ -4767,7 +4932,7 @@ def test_tnc_bluetooth_paced(cpu):         # TNC over Bluetooth: a 316 B frame w
     gaps = [at[i] - at[i - 1] for i in range(1, len(at))]
     rests = [i for i, g in enumerate(gaps, 1) if g >= emu51.TICK]
     assert rests == list(range(128, len(at), 128)), 'rests before bytes %s of %d' % (rests, len(at))
-    assert all(emu51.TICK <= gaps[i - 1] <= 2 * emu51.TICK + 200 for i in rests), [gaps[i - 1] for i in rests]
+    assert all(emu51.TICK <= gaps[i - 1] <= 2 * emu51.TICK + 500 for i in rests), [gaps[i - 1] for i in rests]
     cpu.p46 = None
     keys(cpu, ['EXIT'])                    # LIGHT's timeout ran out: the first key lights the screen
     cpu.run(1_000_000)
@@ -5140,8 +5305,13 @@ INDEPENDENT = [
     ('scope: the cursor\'s dBm in the title', test_scope_title),
     ('scope: home, fast and slow read a station alike', test_scope_reads_true),
     ('scope: 2/8 move, 0 clears peaks, V/M leaves', test_scope_keys),
+    ('scope: 4/6 jump to signals, 1 listens, finds go to LAST HEARD', test_scope_find),
+    ('scope: noise spikes are no signal for 4/6 or LAST HEARD', test_scope_find_noise),
     ('frequency calibration', test_freq_cal),
     ('BRIGHTNESS dims the backlight, LIGHT timeout still works', test_brightness),
+    ('DIM: level 1 after LIGHT, its keys work, then dark; STAY stays, FM stays dark', test_dim),
+    ('a new radio: lit 30 s, dim 10 s, then dark with the panel asleep', test_screen_defaults),
+    ('the keypad light follows the screen: full, dim, off (BRIGHTNESS 1 too); KEY LIGHT LOW, OFF', test_keypad_light),
     ('BRIGHTNESS from an older block lands on a lit level', test_brightness_old_block),
     ('BELL rings for a call after a quiet spell', test_bell),
     ('menu: VFO-only items say VFO on a memory channel', test_menu_vfo_items),

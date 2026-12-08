@@ -22,11 +22,40 @@ starts with its part of this list.
 - Over Bluetooth the TNC hands the app packets of every length whole. Those over about 264 bytes
   used to come through cut short or not at all: the radio now pauses briefly every 128 bytes, so the
   Bluetooth module keeps up.
-- The TNC has its own menu item, 31 TNC, so **menu items 31-52 are now 32-53** in every firmware:
-  PC LINK is **4** **7**, REMOTE **4** **8**, BLUETOOTH **4** **9**, VERSION **5** **3**. Update
-  `tdh3` together with the firmware: an older `tdh3 settings set` finds the numbers moved and stops
-  rather than change the wrong item. An item a firmware hasn't got keeps its number and is skipped:
-  31 TNC in the normal firmware; 30 FM RADIO, 32 WEATHER and 44 WX ALERT in the TNC firmware.
+- The TNC has its own menu item, 31 TNC, and DIM and KEY LIGHT are new too, so **the menu's numbers
+  move**: WEATHER to DELETE CH go up one, BRIGHTNESS two, THEME on three. PC LINK is **4** **9**,
+  REMOTE **5** **0**, BLUETOOTH **5** **1**, VERSION **5** **5**. Update `tdh3` together with the
+  firmware: an older `tdh3 settings set` finds the numbers moved and stops rather than change the
+  wrong item. An item a firmware hasn't got keeps its number and is skipped: 31 TNC in the normal
+  firmware; 30 FM RADIO, 32 WEATHER and 46 WX ALERT in the TNC firmware.
+
+## 0.70.1
+
+- The flasher's window, opened by a double-click, closes by itself once the flash is done. It only
+  waits for a key when something went wrong, so you can read what happened.
+
+## 0.70.0
+
+- New menu item DIM (item 37, right after LIGHT): once LIGHT's time is up, the screen dims to
+  BRIGHTNESS level 1 before it goes dark. Choose how long it stays dim: 10 s (the default), 30 s,
+  1 min, STAY (dim until a key, a call or your own talking lights it again; it never goes dark) or
+  OFF (straight to dark, as before). Keys work as usual on a dim screen. `tdh3 settings set DIM`
+  sets it too.
+- With DIM and KEY LIGHT in, BRIGHTNESS moves down one number and every item from THEME on moves
+  down two: PC LINK is now **MENU**, **4** **8**, REMOTE **4** **9**, VERSION **5** **4**.
+- In the FM radio and in PC LINK, the screen no longer lights up again by itself about every five
+  and a half minutes.
+- The scope sweeps in about half a second instead of about 0.8, and fills in across the whole
+  window at once (every eighth channel, then the ones between) instead of one bar crawling left to
+  right. Its readings still match the signal meter on the main screen.
+- In the scope, 4 and 6 jump the cursor to the next signal left or right, and 1 lets you listen to
+  the cursor's channel (the sweep waits; 1 again sweeps on). When you leave, the signals it saw go
+  into LAST HEARD, the strongest on top, so you can tune to any of them later. The key line now
+  reads `▲▼ 4/6 next  5 slow` and `1 hear MENU tune V/M`.
+- The keypad light follows the screen: full while it's lit, low while it's dim, off when it's dark.
+  New menu item KEY LIGHT (item 39, after BRIGHTNESS) changes that: FULL (the default, as just
+  said), LOW (low the whole time the screen is on) or OFF (never lit).
+- The flasher's window, opened by a double-click, now closes with any key, not only Enter.
 
 ## 0.69.0
 

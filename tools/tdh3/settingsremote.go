@@ -72,7 +72,7 @@ func (s setting) planMenu(v string) (menuPlan, error) {
 		return menuPlan{}, err
 	}
 	if s.name == "REMOTE" && n == "OFF" {
-		return menuPlan{}, errors.New("turning REMOTE off over REMOTE would cut the link half way: on the radio press MENU, 4 7, MENU, DOWN, MENU")
+		return menuPlan{}, errors.New("turning REMOTE off over REMOTE would cut the link half way: on the radio press MENU, 4 9, MENU, DOWN, MENU")
 	}
 	if s.kind == kGroup && es[0].val&(es[0].val-1) != 0 {
 		return menuPlan{}, errors.New("over REMOTE, SCAN GROUP takes one group at a time: for several, use GROUP LINK on the radio (MENU, 2 6) or PC LINK")
@@ -114,7 +114,7 @@ func (s setting) planMenu(v string) (menuPlan, error) {
 	return pl, nil
 }
 
-// menuItem is the item number in the menu's title ("RECEIVE ----- 09/53"), 0 when there is none.
+// menuItem is the item number in the menu's title ("RECEIVE ----- 09/55"), 0 when there is none.
 func menuItem(sc *screen) int {
 	t, _ := sc.at(0, 0)
 	f := strings.Fields(t)

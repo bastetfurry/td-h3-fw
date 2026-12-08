@@ -4,14 +4,14 @@
 
 | I want to… | Press |
 |---|---|
-| See the band around me (scope) | Hold **3**; **5** slow sweep, **MENU** tunes to the cursor, **V/M** leaves |
+| See the band around me (scope) | Hold **3**; **4**/**6** next signal, **1** listen, **5** slow sweep, **MENU** tunes to the cursor, **V/M** leaves |
 | Find a nearby radio's frequency (freq find) | Hold **7**; **MENU** takes it, **V/M** leaves |
 | See who was on lately | **MENU**, **3** **3** (LAST HEARD), **MENU** |
-| Watch for weather alerts | **MENU**, **4** **4** (WX ALERT), **MENU**, **UP** / **DOWN** to your channel, **MENU** |
+| Watch for weather alerts | **MENU**, **4** **6** (WX ALERT), **MENU**, **UP** / **DOWN** to your channel, **MENU** |
 | Stop the weather alarm | Any key |
 | Flashlight on / off | Tap **side key 2** |
 | Lock / unlock the keys | Hold **\*** (**PTT**, **side key 1** and the flashlight still work locked, unless KEY LOCK is KEYS+PTT) |
-| Connect to a computer | **MENU**, **4** **7** (PC LINK), **MENU** |
+| Connect to a computer | **MENU**, **4** **9** (PC LINK), **MENU** |
 | Record the screen on a computer, as a GIF | REMOTE on, then `tdh3 remote record my.rec` and `tdh3 remote replay my.rec -o my.gif` ([below](#recording-the-screen)) |
 
 ## Scope (hold 3)
@@ -32,10 +32,17 @@ last few sweeps, so you can see what was on a moment ago.
    under the bars. The newest row is just above the blank line. The blank line moves down one row
    each sweep and starts again at the top, so the rows under it are the oldest and the last 35
    sweeps stay on the screen. A station that came and went stays as a streak.
-4. **Keys**: UP/DOWN move the cursor, 2/8 move the window a quarter down or up, 0 clears the peaks,
-   5 switches between the fast and the slow sweep (the line says which one 5 switches to), MENU
-   tunes the selected slot to the cursor (in frequency mode), V/M leaves. 0, 2, 8 and 5 start the
-   waterfall again.
+4. **Keys**: UP/DOWN move the cursor one channel; 4 and 6 jump it to the next signal to the left or
+   right (the next bar whose amber peak tick reached the cyan). 1 listens: the sweep stops
+   and you hear the cursor's channel, and moving the cursor takes the listening with it; 1 again
+   sweeps on (the line says `hear` or `scan`, what 1 does next). 2/8 move the window a quarter down
+   or up, 0 clears the peaks, 5 switches between the fast and the slow sweep (the line says which
+   one 5 switches to), MENU tunes the selected slot to the cursor (in frequency mode), V/M leaves.
+   0, 2, 8 and 5 start the waterfall again, and stop listening.
+
+When you leave, the scope puts the signals it saw (the bars whose peak tick reached the cyan, the
+8 strongest at most) in [LAST HEARD](#last-heard), the strongest on top, so you can go
+back to any of them. 0 clears the peaks, so what it saw before 0 isn't added.
 
 The scale sets itself to the band. Its foot sits just under the quietest channels' own noise (the
 hiss of empty channels). The first colour is wide enough to hold that hiss even where it rises a
@@ -43,6 +50,11 @@ little across the window, as it does on a real receiver, so the empty channels a
 and a station stands out the same whether the band is quiet or noisy. A full-height bar is a signal
 about 33 dB or more over the noise. The scale follows the noise slowly, 1 dB a sweep, so a burst of
 noise lifts the bars and not the whole picture.
+
+A sweep takes about half a second. It doesn't go left to right: it looks at every eighth channel
+across the whole window, then the ones between, so every part of the picture changes several times
+a second. The radio has to settle on each channel before it can read it, and that wait is most of
+the half second.
 
 **Slow sweep (5)**: the scope listens to each channel for about 40 thousandths of a second instead
 of one quick look, and keeps the strongest reading. A short transmission (a burst of data, or a
@@ -88,7 +100,7 @@ MENU → LAST HEARD (item 33), MENU: the last 8 stations the radio heard, newest
 (`nothing heard yet` until it has heard one). Each row shows
 the memory channel (`M12`) when it was one, the frequency, and how long ago (`<1m`, `14m`, `2h`).
 UP/DOWN lights a row, MENU tunes the selected slot there, V/M goes back. The list is kept until you
-switch the radio off.
+switch the radio off. The signals the [scope](#scope-hold-3) saw are added too, when you leave it.
 
 ![LAST HEARD after a scan found two stations](img/lastheard.png)
 
@@ -121,7 +133,7 @@ possible" sound and do nothing else; **PTT**, **side key 1** and the flashlight 
 work. Locking stops a scan.
 
 To carry the radio in a pocket or bag without it transmitting by accident, set **MENU** → KEY LOCK
-(item 42) to **KEYS+PTT**. Then the lock stops **PTT** and **side key 1** too: they show
+(item 44) to **KEYS+PTT**. Then the lock stops **PTT** and **side key 1** too: they show
 **LOCKED: NO TX** and play the "not possible" sound. The flashlight still works. Hold **\*** to unlock
 as usual.
 
@@ -145,7 +157,7 @@ With the radio plugged into a computer, `tdh3` (the flasher you downloaded) can 
 screen shows while you use the radio, and turn it into an animated picture to share or to show
 someone how to do something.
 
-1. Switch on REMOTE: **MENU**, **4** **8**, **MENU**, **UP** so it says **ON**, **MENU**, then
+1. Switch on REMOTE: **MENU**, **5** **0**, **MENU**, **UP** so it says **ON**, **MENU**, then
    **V/M** to leave the menu.
 
    ![REMOTE switched on](img/remote.png)

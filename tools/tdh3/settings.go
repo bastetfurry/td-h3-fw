@@ -67,7 +67,7 @@ func runRestore(portName, file string, ask bool) error {
 	row("backup", "the whole radio first, into "+valS.Render(backupDir+string(filepath.Separator)))
 	if ask {
 		end := watchStop()
-		err := enter(ambS.Render("Enter") + " restores" + noteS.Render(" (radio in PC LINK: MENU, 4 6, MENU), Ctrl-C stops"))
+		err := enter(ambS.Render("Enter") + " restores" + noteS.Render(" (radio in PC LINK: MENU, 4 8, MENU), Ctrl-C stops"))
 		end()
 		if err != nil {
 			return err

@@ -17,7 +17,7 @@
 //  - the LNA gain steps (att_lna) and the AM gain table (am_r13, am_db): OneOfEleven's am_fix.c, as
 //    carried in https://github.com/armel/uv-k5-firmware-custom. Copyright 2023 OneOfEleven
 //  - the scope's RSSI read in bk_dbm_at (wait while REG_63's glitch count is 200 or more, at most 50
-//    reads, then drop the first RSSI read): GetRssi in fagci's spectrum.c, as carried in the UV-K1 /
+//    reads, then drop the first RSSI read; changed: the caller sets the most reads): GetRssi in fagci's spectrum.c, as carried in the UV-K1 /
 //    UV-K5 V3 port, https://github.com/armel/uv-k1-k5v3-firmware-custom. Copyright 2023 fagci
 // Licensed under the Apache License, Version 2.0 (the "License"); you may not use these parts except
 // in compliance with the License. You may obtain a copy of the License at
@@ -473,13 +473,16 @@ void bk_dtmf_tx(uint8_t d) __reentrant
 }
 
 // ---- scope: one RSSI sample at f, receiver already on ----
-int16_t bk_dbm_at(uint32_t f) __reentrant
+// The retune must turn RX off and on (vco_tab): measured on the radio, writing only the frequency, or
+// toggling only REG_30's VCO calibration bit with RX on, keeps reading the old frequency for 20 ms.
+int16_t bk_dbm_at(uint32_t f, uint8_t n) __reentrant
 {
     bk_freq(f);
     bk_table(vco_tab, sizeof vco_tab);      // retrigger VCO calibration, then RX back on
-    for (uint8_t i = 0; i < 50 && (bk_read(0x63) & 0xFF) >= 200; i++) ;   // settled when the glitch count is under 200
+    for (uint8_t i = 0; i < n && (bk_read(0x63) & 0xFF) >= 200; i++) ;   // settled when the glitch count is under 200
     // On the radio the glitch count reads 255 until about 11 ms after the retune whatever is there, so
-    // this ends at read 41 every time (measured, fw/scan.c RISE): in effect a delay timed by the chip.
+    // with n = SETTLED this ends at read 41 every time: in effect a delay timed by the chip, a read
+    // about 0.24 ms. A smaller n reads sooner, the RSSI still climbing (fw/scan.c EARLY, RISE).
     bk_read(0x67);                          // the first RSSI read can still be moving
     return bk_dbm();                        // (fagci's GetRssi, Apache-2.0: top of file)
 }

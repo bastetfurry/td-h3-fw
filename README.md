@@ -53,7 +53,7 @@ for what the radio sends.
 
 ## Run it from your computer, or let an AI set it up
 
-Switch on REMOTE (**MENU**, **4** **8**, **MENU**, **UP**, **MENU**, then **V/M**) and the flasher you downloaded also works the radio
+Switch on REMOTE (**MENU**, **5** **0**, **MENU**, **UP**, **MENU**, then **V/M**) and the flasher you downloaded also works the radio
 over the same USB-C cable: it reads the screen as text, presses keys, tunes, picks channels and
 lists every setting. That's all an AI assistant that can run commands on your
 computer (Claude Code, Codex and the like) needs to set the radio up for you: *"put slot B on the
@@ -68,7 +68,7 @@ tdh3 remote settings                # every menu setting and its value
 tdh3 remote wait "squelch open"     # returns when someone talks on the frequency
 ```
 
-For these, put the radio in PC LINK instead (**MENU**, **4** **7**, **MENU**); **V/M** leaves it:
+For these, put the radio in PC LINK instead (**MENU**, **4** **9**, **MENU**); **V/M** leaves it:
 
 ```bash
 tdh3 channels import channels.csv   # load a channel list saved from CHIRP
@@ -123,10 +123,11 @@ can do and what to tell your assistant: [docs/AI-AGENTS.md](docs/AI-AGENTS.md).
   The manual's TNC page lists what it does and doesn't.
 
 **Everything else**
-- FM broadcast radio with seek and presets; a spectrum scope; freq find (grab a nearby
-  transmitter's frequency).
+- FM broadcast radio with seek and presets; a spectrum scope that jumps to the signals it finds
+  and lets you listen to them; freq find (grab a nearby transmitter's frequency).
 - Flashlight with one-button controls like Olight's: moonlight to high, strobe, SOS.
-- Keypad lock, themes (night red keeps your night vision), battery saver, auto power-off.
+- Keypad lock, themes (night red keeps your night vision), battery saver, auto power-off; the
+  screen and keypad light dim before they go dark (DIM, KEY LIGHT).
 - PC LINK for CHIRP and the `tdh3` tool (USB or Bluetooth), and REMOTE: a computer, or an AI agent,
   can see the screen and press keys over USB. Neither can make the radio transmit.
 

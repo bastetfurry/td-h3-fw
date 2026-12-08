@@ -34,6 +34,7 @@ void delay_ms(uint16_t ms) __reentrant;
 void udelay(void);                         // ~1 us, for bit-banged buses
 void backlight(uint8_t duty) __reentrant;                // 0..200
 void torch_pwm(uint8_t duty) __reentrant;                // flashlight brightness, 0-200 (PWM5 on P3.5)
+void key_light(uint8_t duty) __reentrant;                // keypad light, 0-200 (PWM2 on P3.2)
 void apc(uint8_t duty) __reentrant;                    // TX PA bias, 0..200
 void beep(uint16_t r, uint8_t n) __reentrant;   // Timer1 reload and 5 ms ticks: use BEEP
 #define BEEP(hz, ms) beep(65536UL - 2000000UL / (hz), ((ms) + 4) / 5)   // toggle at 2*hz
@@ -147,7 +148,8 @@ void chime_no(void);                         // bk_chime(snd_no)
 void chime_ok(void);                         // bk_chime(snd_ok)
 extern const __code note_t snd_hello[], snd_click[], snd_ok[], snd_no[], snd_batt[], snd_alert[], snd_bell[];   // tones.c
 uint16_t bk_mic(void);
-int16_t bk_dbm_at(uint32_t f) __reentrant;
+int16_t bk_dbm_at(uint32_t f, uint8_t n) __reentrant;   // RSSI at f after at most n REG_63 reads
+#define SETTLED 50                          // bk_dbm_at: wait for the chip (about 11 ms)
 uint8_t bk_tone_heard(uint16_t t) __reentrant;
 int16_t bk_dbm(void);
 void bk_squelch(uint8_t level, uint8_t vhf, uint8_t narrow) __reentrant;  // level 0-9
@@ -234,6 +236,7 @@ void bcd_put(__xdata uint8_t *b, uint32_t v, uint8_t n) __reentrant;
 #define SCR_BUF 180
 extern __xdata uint8_t scr_buf[SCR_BUF];
 uint32_t scope(uint32_t center, uint16_t step) __reentrant;   // spectrum scope, returns the picked frequency or 0
+void heard_put(uint32_t f, uint8_t c) __reentrant;   // main.c: f (memory channel c, 0: none) to LAST HEARD's top
 extern __xdata int8_t sc_cal;                // METER CAL, for the scope's readings
 uint32_t freq_find(void) __reentrant;                 // frequency counter, returns what it heard or 0
 

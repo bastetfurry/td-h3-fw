@@ -79,7 +79,7 @@ static uint16_t t_down, t_rep;
 
 #define REPEATS(k) ((uint8_t)((k) - K_UP) < 2)     // K_UP or K_DOWN
 
-// Call as often as you like (main loop ~10 ms, scope ~2.5 ms). A state counts once it has read
+// Call as often as you like (main loop ~10 ms, scope ~9 ms: once a point). A state counts once it has read
 // the same for 2 ticks (5-10 ms), whatever the call rate. UP/DOWN fire on press and repeat
 // every 0.1 s after 0.5 s. Other keypad keys report on release (short) or once at 0.8 s
 // (k | K_LONG). PTT and side keys report on press and live in key_held.

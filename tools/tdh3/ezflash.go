@@ -333,7 +333,8 @@ var (
 	restoreTTY = func() {}
 	keysOn     bool
 	enterKey   = make(chan struct{}, 1)
-	digitKey   = make(chan byte, 1) // 1-9, for pickCable
+	anyKey     = make(chan struct{}, 1) // every key readKeys reads but Ctrl-C, for closeWait
+	digitKey   = make(chan byte, 1)     // 1-9, for pickCable
 	exit       = os.Exit
 )
 
@@ -343,20 +344,26 @@ func hold(p io.Closer) { stopMu.Lock(); held = p; stopMu.Unlock() }
 // doubleClicked: opened with no command, so its window closes as soon as tdh3 exits.
 var doubleClicked = len(os.Args) == 1
 
-// closeWait keeps a double-clicked window open until Enter, so its last lines can be read.
+// closeWait keeps a double-clicked window open until a key after an error or a stop, so the message
+// can be read (the system closes the window as tdh3 ends). A success just ends.
 // onReader: called on readKeys' own goroutine, the one reading stdin once a flash has begun.
 func closeWait(onReader bool) {
 	if !doubleClicked || !isTerm(os.Stdin) || !isTerm(os.Stdout) {
 		return
 	}
 	signal.Reset(os.Interrupt, syscall.SIGTERM) // Ctrl-C closes it too (stopFlash may hold stopMu here)
-	fmt.Fprint(out, "\n  Press Enter to close.")
-	if keysReading.Load() && !onReader { // that reader still owns stdin: take its next Enter
+	fmt.Fprint(out, "\n  Press any key to close.")
+	if keysReading.Load() && !onReader { // that reader still owns stdin: take its next key
 		select {
-		case <-enterKey: // an Enter from before this question
+		case <-anyKey: // a key from before this question
 		default:
 		}
-		<-enterKey
+		<-anyKey
+		return
+	}
+	if restore, err := keysMode(int(os.Stdin.Fd())); err == nil { // one key, no Enter needed
+		defer restore()
+		os.Stdin.Read(make([]byte, 1))
 		return
 	}
 	bufio.NewReader(os.Stdin).ReadString('\n')
@@ -417,6 +424,12 @@ func readKeys(r io.Reader) {
 	for b := make([]byte, 1); ; {
 		if _, err := r.Read(b); err != nil {
 			return
+		}
+		if b[0] != 3 {
+			select {
+			case anyKey <- struct{}{}:
+			default:
+			}
 		}
 		switch b[0] {
 		case 3:

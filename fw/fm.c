@@ -89,7 +89,7 @@ static void bk_listen(uint8_t on) __reentrant           // BK4819 awake on the V
 
 static int8_t dbm(uint16_t f) __reentrant   // 100 kHz -> 10 Hz; under -128 dBm (the chip reads to -160) as -128, not +127
 {
-    int16_t d = bk_dbm_at((uint32_t)f * 10000);
+    int16_t d = bk_dbm_at((uint32_t)f * 10000, SETTLED);
     return d < -128 ? -128 : d;
 }
 
@@ -107,7 +107,7 @@ static uint8_t wx_tick(void)                // twice a second: 1 = the alert is 
 {
     if (!wx_at || wx_at > 7 || ++wx_looks < 10) return 0;
     wx_looks = 0;
-    bk_dbm_at(wx_freq(wx_at - 1));
+    bk_dbm_at(wx_freq(wx_at - 1), SETTLED);
     bk_tone(TONE_1050);
     for (uint8_t i = 0; i < 25; i++) { delay_ms(10); if (bk_tone_heard(TONE_1050)) return wx_at = 0x80; }   // heard: 0x80 tells fm_mode's caller
     return 0;

@@ -351,7 +351,7 @@ func exportCSV(w io.Writer, chans []channel) error {
 
 func pcLinkErr(err error) error {
 	if errors.Is(err, errNoHello) {
-		return hintErr{"the radio didn't answer: put it in PC LINK first (MENU, 4 6, MENU), then run this again", err}
+		return hintErr{"the radio didn't answer: put it in PC LINK first (MENU, 4 8, MENU), then run this again", err}
 	}
 	return err
 }
@@ -591,7 +591,7 @@ func chanCmds(port *string) []*cobra.Command {
 	set := &cobra.Command{
 		Use:   "set CHANNELS",
 		Short: "Change only the fields you give, on one channel or many (1-78,81)",
-		Long: "Radio in PC LINK (MENU, 4 6, MENU). Reads the radio, saves it to backups/td-h3-DATE-TIME.bin\n" +
+		Long: "Radio in PC LINK (MENU, 4 8, MENU). Reads the radio, saves it to backups/td-h3-DATE-TIME.bin\n" +
 			"in the current folder, changes only the fields given and reads them back. A bad value or\n" +
 			"an empty channel writes nothing.\n" +
 			"  tdh3 channels set 88-94 --power ulow --bw narrow\n" +

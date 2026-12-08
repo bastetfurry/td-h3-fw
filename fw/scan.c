@@ -14,7 +14,8 @@ struct sc {
     uint16_t sum;                           // the sweep's readings added up
     uint8_t base, prev;                     // the scale's foot (255 till the first sweep's end: no bars), and as it was last sweep
     uint8_t slow;                           // 5: SLOW sweep
-    uint8_t cur;                            // the cursor's point
+    uint8_t hear;                           // 1: the sweep paused, the speaker on at the cursor
+    uint8_t cur;                            // the cursor's point (last: the opening clear leaves it)
 };                                          // readings and the foot in dBm + 160 (0-255): no signed or 16-bit maths
 #define sc (*(__xdata struct sc *)(scr_buf + 2 * N + 10))
 #define CLR (2 * N + 10 + 5)                // 2/8 and 0 start these again: bars, peaks, waterfall, sum
@@ -35,7 +36,7 @@ static uint8_t height(uint8_t u, uint8_t b) __reentrant  // px for reading u on 
     return u >= 36 ? TALL : u + (u >> 1);
 }
 
-static const __code label_t scope_l[] = {{0, BOT_Y - 12, 1, P_KEYS, "\x7f\x80 2/8 move  5"}, {0, BOT_Y, 1, P_KEYS, "MENU tune  V/M exit"}};
+static const __code label_t scope_l[] = {{0, BOT_Y - 12, 1, P_KEYS, "\x7f\x80 4/6 next  5"}, {0, BOT_Y, 1, P_KEYS, "1 hear MENU tune V/M"}};
 
 // The six colours' tops, px over the foot: the first 12 dB wide, so the band's noise, sloped across
 // the window as it is on a real receiver, stays in it; then about 5 dB each.
@@ -80,11 +81,12 @@ static __xdata uint32_t start;              // the scope's window: point i is at
 static __xdata uint16_t step;
 static uint32_t at(int8_t i) __reentrant { return start + (int32_t)step * i; }
 static void readout(void) { freq_txt(at(sc.cur)); lcd_text(0, 0, s, 1, P_FG); }   // the cursor's frequency
-static void frame(void)                     // the title and key lines; 5's says what it switches to
+static void frame(void)                     // the title and key lines; 5's and 1's say what they switch to
 {
     readout();
     draw_labels(scope_l, 2);
     lcd_text(90, BOT_Y - 12, sc.slow ? "fast" : "slow", 1, P_DIM);
+    lcd_text(12, BOT_Y, sc.hear ? "scan" : "hear", 1, P_DIM);
     lcd_icon(49, 1, icon_pulse, P_DIM);
 }
 
@@ -92,14 +94,19 @@ static void frame(void)                     // the title and key lines; 5's says
 // transmission, a data burst or one slot of a digital voice signal, is not missed between looks),
 // its bar, its pixel in the waterfall, and on the cursor its reading in the title.
 
-// The look reads short: after a retune the chip's RSSI climbs for about 20 ms, and bk_dbm_at reads it
-// at 11.8 ms. Measured on the radio (RSSI read every 1 ms after a retune, 11 sweeps): 8 dB under its
-// level 20 ms on, on a -89 dBm station and on -111 dBm noise alike. METER CAL as the home meter has it.
-#define RISE 8
+// The look reads early and adds what is still to come: after a retune the chip's RSSI climbs from
+// nothing for about 20 ms (it can't be skipped: bk4819.c). Measured on the radio 2026-11-30 (RSSI every
+// 1 ms after a retune, 33 retunes each on a -84 dBm station and on -94 dBm noise one step away): at
+// 7.5 ms it reads 19-20 dB under the level on the station and 18 on the noise, with a 2-4 dB spread;
+// at 11.5 ms, where the chip says settled (read 41), 8 dB. The retune takes 0.98 ms and a read 0.25:
+// EARLY reads, then bk_dbm_at's two RSSI reads, end at 7.5 ms, so a point takes ~8.5 ms instead of
+// 11.8. METER CAL as the home meter has it.
+#define EARLY 24
+#define RISE 19
 __xdata int8_t sc_cal;                      // METER CAL (main.c sets it)
 static void look(uint8_t i)
 {
-    uint8_t u = bk_dbm_at(at(i)) + (160 + RISE), w, h, p = peak[i];
+    uint8_t u = bk_dbm_at(at(i), EARLY) + (160 + RISE), w, h, p = peak[i];
     if (sc.slow)                            // by now the RSSI is there: no RISE
         for (w = ticks; (uint8_t)((uint8_t)ticks - w) < 8; ) {
             h = bk_dbm() + 160;
@@ -122,7 +129,50 @@ static void look(uint8_t i)
     lcd_fill(2 * i, WF + sc.row, 2, 1, theme_c(H0 + band(h - (h != 0))));   // the bar's top colour; the first under the foot too
 }
 
-// UP/DOWN move the cursor, 2/8 move the window, 0 clears the peaks, 5 SLOW, MENU tunes, V/M leaves.
+// 1: listen at the cursor, the sweep paused, with the slot's own RF filter (the scope's 6.25 kHz one
+// would cut a wide station's audio); 1 again sweeps on. The cursor's moves take the listening along.
+static __xdata uint16_t r43;
+static void hear(uint8_t on) __reentrant
+{
+    sc.hear = on;
+    bk_write(0x43, on ? r43 : 0x0058);
+    if (on) bk_dbm_at(at(sc.cur), EARLY);   // tuned there (the next look retunes anyway)
+    bk_af(on);
+    AMP_ON = on;
+}
+
+static void move(uint8_t c) __reentrant     // the cursor to point c: the old column plain, the new one lit at once
+{
+    uint8_t old = sc.cur, h = now_h[old];
+    sc.cur = c;
+    lcd_fillp(2 * old, TOP, 2, TALL - h, P_BG);
+    now_h[old] = 0;
+    column(old, h, peak[old], 0);
+    column(c, now_h[c], peak[c], 1);
+    lcd_fillp(60, 0, 42, 8, P_BG);          // the new cursor's reading comes at its next look
+    if (sc.hear) hear(1);
+}
+
+// A bar has shown a signal when its peak rose out of the second colour, ~17 dB over the noise: on the
+// radio (2026-11-30) the peak hold of plain noise crept up to the first colour's top all across a
+// quiet 2 m window, so out of the first (12 dB) jumped to and listed noise.
+#define SIGNAL edge[1]
+
+// Leaving: the bars that showed a signal go to LAST HEARD, the strongest 8 at most, the strongest on
+// top: added weakest first.
+static void found(void)
+{
+    uint8_t i, b, n = 0;
+    for (i = 0; i < N; i++) if (peak[i] > SIGNAL) n++;
+    while (n) {
+        for (b = i = 0; i < N; i++) if (peak[i] > SIGNAL && (peak[b] <= SIGNAL || peak[i] < peak[b])) b = i;
+        if (n-- <= 8) heard_put(at(b), 0);
+        peak[b] = 0;
+    }
+}
+
+// UP/DOWN move the cursor, 4/6 to the next signal, 1 listens, 2/8 move the window, 0 clears the
+// peaks, 5 SLOW, MENU tunes, V/M leaves.
 // The scale's foot follows the band's quietest quarter: set from the first sweep's average less 3 dB,
 // then once a sweep it moves 1 dB so about a fifth of the readings sit at it or under: up when over
 // 52 of the 64 are 2 dB or more over it, down when under 44 are 1 dB or more over. Stations, and
@@ -131,7 +181,7 @@ static void look(uint8_t i)
 // down and wrapping to the top: the newest sweep is just over the blank row, the oldest under it.
 uint32_t scope(uint32_t center, uint16_t st) __reentrant
 {
-    uint8_t i, k;
+    uint8_t i, j, k;
     step = st;
     start = center;
     start = at(-N / 2);
@@ -139,6 +189,7 @@ uint32_t scope(uint32_t center, uint16_t st) __reentrant
     maps_ok = 0;                            // the screen buffer holds radio.c's bitmaps too (fw.h)
     bk_af(0);
     AMP_ON = 0;
+    r43 = bk_read(0x43);                    // the slot's RF filter, for 1's listening
     bk_write(0x43, 0x0058);                 // narrowest RF filter (6.25 kHz): a strong station stays in its own column; leaving retunes
     lcd_clear();
     xset(scr_buf, 0, (uint8_t)(2 * N + 10 + sizeof sc - 1));
@@ -147,21 +198,32 @@ uint32_t scope(uint32_t center, uint16_t st) __reentrant
     for (;;) {
         sc.sum = 0;
         sc.over = sc.reach = 0;
-        for (i = 0; i < N; i++) {
-            look(i);
+        for (j = 0; j < N; j++) {           // every 8th point, 8 times over: the whole width moves every ~70 ms
+            i = (j & 7) << 3 | j >> 3;
+            if (sc.hear) j--;               // listening: the sweep waits on this point
+            else look(i);
             WDT_KICK();
+            if (remote_req & REQ_REDRAW) {  // a watching computer asked for the screen: the title and keys
+                remote_req &= ~REQ_REDRAW;  // (the bars come as the sweep draws them; listening, nothing else)
+                frame();
+            }
             k = key_event();
             if (!k) continue;
-            if (k == K_EXIT) return 0;
-            if (k == K_MENU) return at(sc.cur);
-            if (k == K_UP || k == K_DOWN) {
-                uint8_t old = sc.cur, h = now_h[old];
-                sc.cur = (old + (k == K_UP ? 1 : N - 1)) & (N - 1);   // one step, wrapping
-                lcd_fillp(2 * old, TOP, 2, TALL - h, P_BG);       // redraw the old column plain
-                now_h[old] = 0;
-                column(old, h, peak[old], 0);
-                lcd_fillp(60, 0, 42, 8, P_BG);  // the new cursor's reading comes at its next look
+            if (k == K_EXIT || k == K_MENU) {
+                hear(0);
+                found();
+                return k == K_MENU ? at(sc.cur) : 0;
+            }
+            if (k == K_1) {
+                hear(!sc.hear);
+                frame();
+            } else if (k == K_UP || k == K_DOWN) move((sc.cur + (k == K_UP ? 1 : N - 1)) & (N - 1));   // one step, wrapping
+            else if (k == K_4 || k == K_6) {    // to the next bar that has shown a signal (SIGNAL)
+                uint8_t c = sc.cur, n = N - 1;
+                do c = (c + (k == K_6 ? 1 : N - 1)) & (N - 1); while (peak[c] <= SIGNAL && --n);
+                if (n) move(c);
             } else if (k == K_2 || k == K_8 || k == K_0 || k == K_5) {   // new window, peaks cleared, or SLOW: start clean
+                hear(0);
                 if (k == K_5) {             // and a new scale
                     sc.slow ^= 1;
                     sc.base = 255;
@@ -172,7 +234,7 @@ uint32_t scope(uint32_t center, uint16_t st) __reentrant
             }
             readout();
         }
-        if (i == N) {                       // a whole sweep: the scale follows the noise
+        if (j == N) {                       // a whole sweep: the scale follows the noise
             k = sc.prev = sc.base;
             if (k == 255) sc.base = sc.prev = (sc.sum >> 6) - 3;   // the first: the average, less 3 dB
             else {

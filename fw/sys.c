@@ -72,10 +72,11 @@ void udelay(void)
 static void pwm_duty(uint8_t bit, uint8_t duty) __reentrant
 {
     PWMCNTE &= ~bit;
-    if (bit == 1) PWMD0L = duty; else if (bit == 2) PWMD1L = duty; else PWMD5L = duty;
+    if (bit == 1) PWMD0L = duty; else if (bit == 2) PWMD1L = duty; else if (bit == 4) PWMD2L = duty; else PWMD5L = duty;
     PWMCNTE |= bit;
 }
 void backlight(uint8_t duty) __reentrant { pwm_duty(1, duty); }
+void key_light(uint8_t duty) __reentrant { pwm_duty(4, duty); }
 void apc(uint8_t duty) __reentrant { pwm_duty(2, duty); }
 void torch_pwm(uint8_t duty) __reentrant { pwm_duty(0x20, duty); }
 
@@ -265,6 +266,11 @@ void sys_init(void)
     // manual's PG2 code 0x14 left the LED dark.
     P35CFG = 5; PWMOE |= 0x20; PWM45PSC = 1; PWMLOADEN |= 0x20; PWMPINV &= ~0x20;
     PWM5DIV = 0; PWMCNTM |= 0x20; PWMP5H = 0; PWMP5L = 200; PWMD5H = 0; PWMD5L = 0; PWMCNTE |= 0x20;
+
+    // PWM2 -> P3.2 keypad light, so it can dim too: code 5 put P3.2 on PG2 (a probe build on the
+    // radio, 2026-11-30, ran PWM2-5 and 0 in turn at 25%: only PWM2 dimmed the keypad).
+    P32CFG = 5; PWMOE |= 4; PWM23PSC = 1; PWMLOADEN |= 4; PWMPINV &= ~4;
+    PWM2DIV = 0; PWMCNTM |= 4; PWMP2H = 0; PWMP2L = 200; PWMD2H = 0; PWMD2L = 0; PWMCNTE |= 4;
 
     ADCON0 = 0;
     ADCON1 = 0x08 | 0x60 | 0x80;            // AIN8, clock, enable

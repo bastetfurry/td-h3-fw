@@ -154,7 +154,7 @@ func diffCmd(port *string) *cobra.Command {
 		Short: "Show what differs between two backups, or a backup and the radio (reads only)",
 		Long: "Lists the channels added, removed and changed (which fields), the FM radio presets, and the\n" +
 			"settings by their menu name, the CALL ID and the DTMF codes, each as A's value -> B's. With one\n" +
-			"backup it compares it with the radio, which must be in PC LINK (MENU, 4 6, MENU): what changed\n" +
+			"backup it compares it with the radio, which must be in PC LINK (MENU, 4 8, MENU): what changed\n" +
 			"on the radio since the backup. Nothing is ever written.",
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(_ *cobra.Command, args []string) error {

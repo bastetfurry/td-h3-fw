@@ -238,7 +238,7 @@ func runCopy(portName, from string, fm, ask bool) error {
 	row("backup", "this radio first, into "+valS.Render(backupDir+string(filepath.Separator))+noteS.Render(" (named by the date and time)"))
 	if ask {
 		end := watchStop()
-		err := enter(ambS.Render("Enter") + " copies" + noteS.Render(" (radio in PC LINK: MENU, 4 6, MENU), Ctrl-C stops"))
+		err := enter(ambS.Render("Enter") + " copies" + noteS.Render(" (radio in PC LINK: MENU, 4 8, MENU), Ctrl-C stops"))
 		end()
 		if err != nil {
 			return err

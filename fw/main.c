@@ -29,7 +29,7 @@ typedef struct {
     uint8_t act, prio, wx;
     uint8_t vox:4, voxd:3, :1;                                          // 0x1FD0: VOX 0 off or 1-9, VOX DELAY
     uint8_t txb, group;                     // txb: TX BANDS, bits HAM GMRS MURS FRS; group: bit g-1 = scan group g, 0 = scan list
-    uint8_t free_19;
+    uint8_t dim:3, klight:2, :3;            // 0x1FD3: DIM, KEY LIGHT; was free, and 0 is each one's default
     int8_t fcal, mcal, bcal;                // 0.1 ppm, dB, 20 mV
     uint16_t rxt, txt, fm;                  // tone menu index; FM in 100 kHz
     slot_t s[2];
@@ -248,7 +248,7 @@ static uint8_t slot_ok(const __xdata slot_t *x) __reentrant { return x->vfo >= 1
 
 enum { M_SQL, M_ATT, M_COMP, M_NAR, M_BW, M_MODE, M_STEP, M_RXT, M_POW, M_SHIFT, M_OFFS, M_TXT, M_TXB, M_TOT, M_TAIL, M_MIC, M_VOX, M_VOXD, M_DTMF, M_CALL,   // the menu's order
        M_GROUP, M_PAUSE, M_RESUME, M_DW, M_PRIO, M_GLINK, M_GRP, M_SCOPE, M_FF, M_FM, M_TNC, M_WXM, M_LH, M_NAME, M_TOVFO, M_DEL,
-       M_LIGHT, M_BRIGHT, M_THEME, M_DIGITS, M_BEEP, M_KLOCK, M_BELL, M_WX, M_APO, M_SAVE, M_PC, M_REM, M_BT, M_FCAL, M_MCAL, M_BCAL, M_VER, M_N };
+       M_LIGHT, M_DIM, M_BRIGHT, M_KEYL, M_THEME, M_DIGITS, M_BEEP, M_KLOCK, M_BELL, M_WX, M_APO, M_SAVE, M_PC, M_REM, M_BT, M_FCAL, M_MCAL, M_BCAL, M_VER, M_N };
 static const __code char *const __code theme_s[NTHEMES] = {"CLASSIC", "NIGHT AMBER", "GREEN", "NIGHT RED", "POCKET", "NIXIE", "E-INK", "FIELD", "HIGH-VIS"};
 enum { D_ARC, D_LCD, D_CLASSIC };          // DIGITS: 0, a new radio's, is ARCADE
 static const __code char *const __code digits_s[] = {"ARCADE", "LCD", "CLASSIC"};
@@ -266,6 +266,11 @@ static const __code char *const __code resume_s[] = {"2 s", "3 s", "5 s", "HOLD"
 static const __code char *const __code save_s[] = {"OFF", "SHORT", "MIDDLE", "LONG"};   // as Icom: sleep 120, 240, 480 ms
 static const __code char *const __code tot_s[] = {"OFF", "030 s", "060 s", "120 s", "180 s"};
 static const __code char *const __code lightv_s[] = {"10 s", "30 s", "ON"};
+// DIM: how long the screen stays at BRIGHTNESS 1 once LIGHT's time is up, before it goes dark. STAY is
+// past the 300 s that secs(&t_key) stops at, so it never goes dark; OFF goes straight to dark.
+static const __code char *const __code dim_s[] = {"10 s", "30 s", "1 min", "STAY", "OFF"};
+static const __code char *const __code keyl_s[] = {"FULL", "LOW", "OFF"};   // KEY LIGHT, as lights() uses it
+static const __code uint16_t dim_t[] = {10, 30, 60, 300, 0};
 // BRIGHTNESS 1-10 as backlight PWM duty (of 200). 10 is stored as 0, so blocks from before it read
 // full; the list wraps, so it still reads 1-10 in order. Every level lights the panel: on a radio, 30
 // of 200 showed a black screen and 32 was lit, so level 1 is 32 (test_brightness refuses anything
@@ -293,7 +298,7 @@ typedef struct { uint8_t off, n, def, bits; const __code char *const __code *lab
 static const __code item_t items[M_N] = {   // SQUELCH 0-9, then S1-S9 (10-18): the S-meter squelch
     [M_SQL] = {O(sql), 19, 3, 0x08, 0}, [M_TOT] = {O(tot), 5, 3, 0x08, tot_s}, [M_TXB] = {O(txb), 16, 3, 0x08, 0},
     [M_STEP] = {2, NSTEP, 6, 0x04, step_s}, [M_MIC] = {2, 10, 5, 0x44, 0},
-    [M_POW] = {3, 4, PWR_LOW, 0x02, pow_s}, [M_SHIFT] = {3, 4, 3, 0x22, shift_s}, [M_SAVE] = {3, 4, 2, 0x42, save_s}, [M_LIGHT] = {3, 3, 1, 0x62, lightv_s}, [M_BRIGHT] = {O(theme), 10, 0, 0x44, bright_s},
+    [M_POW] = {3, 4, PWR_LOW, 0x02, pow_s}, [M_SHIFT] = {3, 4, 3, 0x22, shift_s}, [M_SAVE] = {3, 4, 2, 0x42, save_s}, [M_LIGHT] = {3, 3, 1, 0x62, lightv_s}, [M_DIM] = {19, 5, 0, 0x03, dim_s}, [M_BRIGHT] = {O(theme), 10, 0, 0x44, bright_s}, [M_KEYL] = {19, 3, 0, 0x32, keyl_s},
     [M_BW] = {4, 2, 0, 0x01, bw_s}, [M_ATT] = {4, 2, 0, 0x11, off_on}, [M_DW] = {4, 2, 1, 0x21, off_on}, [M_TAIL] = {9, 3, 0, 0x22, tail_s},
     [M_MODE] = {8, 3, 0, 0x32, mode_s},   // the selected slot's: A bits 4:3, B 6:5 (item_get adds 2 for B)
     [M_BEEP] = {4, 2, 1, 0x41, off_on}, [M_BT] = {4, 2, 0, 0x51, off_on}, [M_REM] = {4, 2, 0, 0x61, off_on}, [M_BELL] = {4, 2, 0, 0x71, off_on},
@@ -1033,7 +1038,7 @@ static const __code char *const __code mnames[M_N] = {
     "SQUELCH", "ATTENUATOR", "COMPANDER", "NARROW kHz", "BANDWIDTH", "MODE", "STEP kHz", "RX TONE", "POWER", "SHIFT", "OFFSET MHz", "TX TONE", "TX BANDS", "TX TIMEOUT", "TAIL TONE", "MIC GAIN", "VOX", "VOX DELAY", "DTMF CODES", "CALL ID",
     "SCAN GROUP", "SCAN PAUSE", "SCAN RESUME", "DUAL WATCH", "PRIORITY", "GROUP LINK", "CH GROUPS",
     "SCOPE", "FREQ FIND", "FM RADIO", "TNC", "WEATHER", "LAST HEARD", "CH NAME", "CH TO VFO", "DELETE CH",
-    "LIGHT", "BRIGHTNESS", "THEME", "DIGITS", "KEY BEEP", "KEY LOCK", "BELL", "WX ALERT", "AUTO OFF", "BATT SAVE",
+    "LIGHT", "DIM", "BRIGHTNESS", "KEY LIGHT", "THEME", "DIGITS", "KEY BEEP", "KEY LOCK", "BELL", "WX ALERT", "AUTO OFF", "BATT SAVE",
     "PC LINK", "REMOTE", "BLUETOOTH", "FREQ CAL", "METER CAL", "BATT CAL", "VERSION",
 };
 
@@ -1283,7 +1288,7 @@ static void wx_tuned(void)                  // wx_ch changed: WX ALERT, when on,
     retune();
 }
 
-static int16_t wx_dbm(uint8_t n) __reentrant { return bk_dbm_at(wx_freq(n)); }
+static int16_t wx_dbm(uint8_t n) __reentrant { return bk_dbm_at(wx_freq(n), SETTLED); }
 
 static void wx_mode(void) __reentrant   // from a key only: on_key has woken the receiver and ended any look
 {
@@ -1306,11 +1311,10 @@ static __xdata heard_t lh[8];
 static __xdata uint8_t lh_n, lh_scan;
 static __xdata uint16_t up10;
 
-static void heard_add(void)                 // the squelch just opened on ch
+void heard_put(uint32_t f, uint8_t c) __reentrant   // f (memory channel c, 0: none) to the top, heard now
 {
-    const __xdata slot_t *x = &cfg.s[peek == PEEK_OTHER ? !cfg.act : cfg.act];
-    uint8_t i, c = peek == PEEK_PRIO ? cfg.prio : x->mem && !wxm && peek != PEEK_WX ? x->chn : 0;
-    for (i = 0; i < lh_n && !on_rx(&lh[i].f); i++) ;
+    uint8_t i;
+    for (i = 0; i < lh_n && lh[i].f != f; i++) ;
     if (i == lh_n) { if (lh_n < 8) lh_n++; else i = 7; }   // new: one more row, or the oldest goes
     if (scanning && i >= lh_scan) lh_scan++;   // not a hit yet: one more on top (a hit again just moves up among them)
     {                                       // the rows above it move down one (no memmove: 200 bytes of library)
@@ -1318,7 +1322,13 @@ static void heard_add(void)                 // the squelch just opened on ch
         uint8_t n = i * sizeof *lh;
         while (n--) b[n + sizeof *lh] = b[n];
     }
-    lh[0].f = ch.rx; lh[0].chn = c; lh[0].at = up10;
+    lh[0].f = f; lh[0].chn = c; lh[0].at = up10;
+}
+
+static void heard_add(void)                 // the squelch just opened on ch
+{
+    const __xdata slot_t *x = &cfg.s[peek == PEEK_OTHER ? !cfg.act : cfg.act];
+    heard_put(ch.rx, peek == PEEK_PRIO ? cfg.prio : x->mem && !wxm && peek != PEEK_WX ? x->chn : 0);
 }
 
 // LAST HEARD, the group lists and DELETE CH: rows 12 px apart from y 14, a lit cursor UP/DOWN
@@ -2258,28 +2268,38 @@ static void torch_run(void) __reentrant
     if (duty != tduty) torch_pwm(tduty = duty);
 }
 
-// The backlight (LIGHT), the first key on a dark screen and the flashlight, every pass of the main
+// The backlight (LIGHT, then DIM), the first key on a dark screen and the flashlight, every pass of the main
 // loop and of FM's. Screen dark: the first key only lights it, as on the big rigs. PTT and PTT-B
 // always work, and so does a watching computer (REMOTE), which can't see the light. Returns k, or 0
 // for a key that only lit the screen.
 static __xdata uint8_t lit;                 // the backlight duty now; 0xFF: unknown (boot)
+static __xdata uint8_t klit;                // the keypad light's duty now (0 at boot: PWM2 starts dark)
+#define KEY_DIM 50                          // the keypad while the screen is dim: 25%, as seen on the radio
 static __xdata uint16_t t_lcdon;            // the panel was woken, its light not yet on
 uint8_t lights(uint8_t k) __reentrant
 {
     static __bit eat;                       // the key went down on a dark screen: its press only lit it
-    uint8_t light;
+    uint8_t light, kd;
+    uint16_t s;
     if (!lit && !mirror && (uint8_t)(key_held - 1) < K_PTT - 1) eat = 1;   // a keypad key (key_held is 0-K_SIDE2)
     if (k && eat) { eat = 0; k = 0; }
     if (k || key_held || tx || open || alert) stamp(&t_key);   // keys (lit while held, PTT too), a call, an alert
-    light = light_s[cfg.light];             // seconds on after a key, 0 = always
-    light = !light || tx || open || alert || secs(&t_key) < light ? bright_duty[cfg.bright] : 0;
+    if (since(&t_key) > 60000) t_key = now() - 60000;   // 16-bit ticks wrap at 327 s: held at 300 s, in FM and PC LINK too
+    s = secs(&t_key);
+    light = light_s[cfg.light];             // seconds on after a key, 0 = always; then DIM's seconds at level 1 (a dim screen's keys work)
+    light = !light || tx || open || alert || s < light ? 2 : s < light + dim_t[cfg.dim];   // 2 lit, 1 dim, 0 dark
+    // The keypad by the stage (at BRIGHTNESS 1, lit and dim are one duty) and KEY LIGHT: FULL full, then
+    // KEY_DIM while dim; LOW KEY_DIM while the screen is on; OFF never. Dark is off.
+    kd = !light || cfg.klight == 2 ? 0 : light == 2 && !cfg.klight ? 200 : KEY_DIM;
+    if (kd != klit) key_light(klit = kd);
+    light = light == 2 ? bright_duty[cfg.bright] : light ? bright_duty[1] : 0;
     if (light != lit) {                     // a BRIGHTNESS change shows at once
         // The panel sleeps while dark (lit 0xFF: unknown, so awake). Woken, it shows white for its
         // first 120 ms (ST7735S SLPOUT): the light waits that out, the loop runs on meanwhile.
         if (light && !lit && !t_lcdon) { lcd_sleep(0); stamp1(&t_lcdon); }
         if (!(light && !lit) || (int16_t)since(&t_lcdon) >= 24) {
             if (!light && lit) lcd_sleep(1);
-            t_lcdon = 0; lit = light; backlight(light); KEY_LED = light != 0;
+            t_lcdon = 0; lit = light; backlight(light);
         }
     }
     torch_run();
@@ -2291,7 +2311,7 @@ uint8_t lights(uint8_t k) __reentrant
 static __xdata uint16_t idle10;             // 10 s spells with no key, signal or scan
 static void doze(void)
 {
-    radio_off(); backlight(0); KEY_LED = 0; lcd_on(0);
+    radio_off(); backlight(0); key_light(klit = 0); lcd_on(0);
     torch = 0; torch_pwm(tduty = 0);
     while (!key_event()) delay_ms(10);      // delay_ms kicks the watchdog
     while (key_event() || key_held) delay_ms(10);   // that key only wakes: wait till it's let go
@@ -2622,6 +2642,7 @@ void main(void)
 
     sys_init();
     lit = 0xFF;
+    klit = 0;                               // sys_init left PWM2 dark; XDATA may still say otherwise
     ptt_ok = 0;                             // XDATA outlives a software reset (tdh3 flash's restart): PTT held through it stays off the air
     menu = 0xFF;
     cfg_load();
@@ -2655,8 +2676,7 @@ void main(void)
 
     for (;;) {
         WDT_KICK();
-        k = lights(key_event());
-        if (since(&t_key) > 60000) t_key = now() - 60000;   // 16-bit ticks wrap at 327 s
+        k = lights(key_event());            // also holds t_key at 300 s at most
         if ((menu != 0xFF || entry_n || saving) && secs(&t_key) >= 20) {  // half-done input times out
             menu = 0xFF; entry_n = 0; saving = 0; overwrite = 0;
             lcd_clear();
